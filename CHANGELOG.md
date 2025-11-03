@@ -1,1 +1,5 @@
-/home/sylter/Cloud/gitlab.huma-num.fr/remove-layer-shortcut/remove_layer_shortcut/CHANGELOG.md
+Change Log
+==========
+* __1.0__ (2025-11-03):
+  * First public release
+

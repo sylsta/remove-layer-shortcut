@@ -1,0 +1,14 @@
+# Debugging
+debugpy
+
+# Testing
+pytest
+pytest-cov
+pytest-qgis
+
+# Linting and formatting
+pre-commit
+mypy
+ruff
+
+qgis-venv-creator

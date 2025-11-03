@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   height="240"
+   width="240"
+   version="1.1"
+   id="svg12"
+   sodipodi:docname="mActionRemoveLayer.svg"
+   viewBox="0 0 15 15"
+   inkscape:version="1.2.2 (b0a8486541, 2022-12-01)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs16" />
+  <sodipodi:namedview
+     id="namedview14"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     showgrid="false"
+     inkscape:zoom="3.2455356"
+     inkscape:cx="127.86796"
+     inkscape:cy="128.02201"
+     inkscape:window-width="1680"
+     inkscape:window-height="978"
+     inkscape:window-x="0"
+     inkscape:window-y="44"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="svg12" />
+  <g
+     transform="translate(0,-16)"
+     id="g10">
+    <path
+       d="M 1.500134,17.500134 H 12.499866 V 28.499866 H 1.500134 Z"
+       fill="#eeeeec"
+       stroke="#888a85"
+       stroke-linecap="round"
+       stroke-linejoin="round"
+       stroke-width="1.00027"
+       id="path2" />
+    <rect
+       fill="#f05050"
+       height="4.99999"
+       rx="1.2068923"
+       ry="1.005743"
+       width="5.9999914"
+       x="9.0000038"
+       y="26.00001"
+       id="rect4" />
+    <path
+       d="m 10,28.5 h 4 c 0,0 0,0 0,-0.749999 C 14,27 13.750001,27 11.999999,27 10.249999,27 10,27 10,27.750001 10,28.5 10,28.5 10,28.5 Z"
+       fill="#fcffff"
+       fill-rule="evenodd"
+       opacity="0.3"
+       id="path6" />
+    <path
+       d="m 10.528783,28.49995 h 2.942434"
+       fill="none"
+       stroke="#ffffff"
+       stroke-linecap="round"
+       stroke-width="1.02113"
+       id="path8" />
+  </g>
+</svg>

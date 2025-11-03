@@ -1,0 +1,22 @@
+[general]
+name=Remove Layer Shortcut
+description=Provides a button next to each layer in the layers list to remove it from map canvas
+about=  A very small plugin for removing layer from map canvas by adding convenient button directly in the layers panel.
+        This plugin is directly inspired by the ‘Attribute Table Shortcut’ plugin created by Angus McBride and uses most of its code.
+        See https://plugins.qgis.org/plugins/attributeshortcut/
+version=1.0
+qgisMinimumVersion=3.16
+qgisMaximumVersion=4.99
+author=Sylvain Théry - UMR 5281 ART-Dev
+email=sylvain.thery@cnrs.fr
+changelog= 1.0 (2021-11-29)
+           - firstpublic release
+tags=remove,shortcut,layers,panel,button
+icon=mActionRemoveLayer.svg
+supportsQt6=True
+repository=https://gitlab.huma-num.fr/sthery/remove-layer-shortcut
+tracker=https://gitlab.huma-num.fr/sthery/remove-layer-shortcut/-/issues
+homepage=https://gitlab.huma-num.fr/sthery/remove-layer-shortcut
+category=Plugins
+experimental=False
+deprecated=False

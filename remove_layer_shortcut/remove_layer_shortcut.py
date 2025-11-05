@@ -1,7 +1,33 @@
+# -*- coding: utf-8 -*-
+"""
+/***************************************************************************
+Remove Layer Shortcut
+                                 A QGIS plugin
+A very small plugin for removing layer from map canvas by adding convenient
+button directly in the layers panel.
+This plugin is directly inspired by the « Attribute Table Shortcut » plugin
+created by Angus McBride and uses most of its code.
+See : https://plugins.qgis.org/plugins/attributeshortcut/
+                              -------------------
+        begin                : 2025-11-03
+        git sha              : $Format:%H$
+        copyright            : 2025 by Sylvain Théry - UMR 5281 ART-Dev
+        email                : sylvain.thery@cnrs.fr
+ ***************************************************************************/
+
+/***************************************************************************
+ *                                                                         *
+ *   This program is free software; you can redistribute it and/or modify  *
+ *   it under the terms of the GNU General Public License as published by  *
+ *   the Free Software Foundation; either version 2 of the License, or     *
+ *   (at your option) any later version.                                   *
+ *                                                                         *
+ ***************************************************************************/
+"""
 from __future__ import annotations
-
+import os
 from typing import cast
-
+from configparser import ConfigParser
 from qgis.core import (
     QgsApplication,
     QgsLayerTreeNode,
@@ -26,10 +52,14 @@ REMOVE_LAYER_TOOLTIP = QCoreApplication.translate(
 
 
 
-class Plugin(QObject):
+class RemoveLayerShortcut(QObject):
     def __init__(self) -> None:
         super().__init__()
         self.indicators: dict[str, RemoveLayerShortcutIndicator] = {}
+        # print version number in console
+        config = ConfigParser()
+        config.read(f'{os.path.dirname(__file__)}/metadata.txt')
+        print(f"{config.get('general', 'name')} {config.get('general', 'version')} loaded")
 
     def initGui(self) -> None:  # noqa N802
         project = QgsProject.instance()

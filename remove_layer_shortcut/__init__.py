@@ -5,6 +5,6 @@ if TYPE_CHECKING:
 
 
 def classFactory(iface: "QgisInterface"):  # noqa N802
-    from .plugin import Plugin
+    from .remove_layer_shortcut import RemoveLayerShortcut
 
-    return Plugin()
+    return RemoveLayerShortcut()

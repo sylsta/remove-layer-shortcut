@@ -23,7 +23,6 @@ changelog=  1.3 (2026-04-23)
                 - first public release
 tags=remove,shortcut,layers,panel,button
 icon=mActionRemoveLayer.svg
-supportsQt6=True
 repository=https://gitlab.huma-num.fr/sthery/remove-layer-shortcut
 tracker=https://gitlab.huma-num.fr/sthery/remove-layer-shortcut/-/issues
 homepage=https://gitlab.huma-num.fr/sthery/remove-layer-shortcut

@@ -49,6 +49,7 @@ REMOVE_LAYER_TOOLTIP = QCoreApplication.translate(
     "QgsMapToolIdentifyAction", "Remove Layer"
 )
 
+
 class RemoveLayerShortcut(QObject):
     def __init__(self) -> None:
         super().__init__()

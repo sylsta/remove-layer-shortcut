@@ -33,7 +33,6 @@ from qgis.core import (
     QgsLayerTreeNode,
     QgsMapLayer,
     QgsProject,
-    QgsVectorLayer,
 )
 from qgis.gui import (
     QgisInterface,
@@ -49,8 +48,6 @@ REMOVE_LAYER_ICON = QgsApplication.getThemeIcon("mActionRemoveLayer.svg")
 REMOVE_LAYER_TOOLTIP = QCoreApplication.translate(
     "QgsMapToolIdentifyAction", "Remove Layer"
 )
-
-
 
 class RemoveLayerShortcut(QObject):
     def __init__(self) -> None:
@@ -130,7 +127,7 @@ class RemoveLayerShortcut(QObject):
     ) -> None:
         """Receive layer tree layers added and attach indicator to them if indicator exists."""
 
-        layer_tree_nodes = layer_tree.children()[indexFrom : indexTo + 1]
+        layer_tree_nodes = layer_tree.children()[indexFrom: indexTo + 1]
 
         for layer_tree_node in layer_tree_nodes:
             try:
@@ -152,7 +149,7 @@ class RemoveLayerShortcut(QObject):
         indexFrom: int,  # noqa: N803
         indexTo: int,  # noqa: N803
     ) -> None:
-        layer_tree_nodes = layer_tree.children()[indexFrom : indexTo + 1]
+        layer_tree_nodes = layer_tree.children()[indexFrom: indexTo + 1]
 
         for layer_tree_node in layer_tree_nodes:
             try:

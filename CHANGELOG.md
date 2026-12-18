@@ -23,6 +23,7 @@ How to write this file (see also PUBLISHING.md):
 
 ## Unreleased
 
+- Changed: the code that leaves edit mode on mesh and point cloud layers before a removal was checked again against QGIS (qgisapp.cpp of master and 4.2, QgsMeshLayer and QgsPointCloudLayer bindings of 3.34 to master); no change of behaviour, the comments now cite those sources.
 - Added: a GitLab CI job (test:translations) that compiles every .ts file again with lrelease (Qt 5) and fails when the committed .qm file is not up to date; it must pass before the mirror to GitHub.
 - Added: documentation of the settings (new "Settings" page) and of the removal of the selection (usage, FAQ, home page), in English and French.
 - Added: a click on the button of an entry (layer or group) that belongs to a selection of several entries of the layers panel removes the whole selection, as the native "Remove Layer/Group" command removes the selected entries: one confirmation for all the entries ("Remove 3 legend entries?"), and one required layer, one Cancel on unsaved edits or one running task keeps every entry; the selection is then selected again. The button of an entry outside the selection still removes that entry only. Can be turned off in the settings ("A click on the button of a selected entry removes the whole selection").

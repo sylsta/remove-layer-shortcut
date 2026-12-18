@@ -395,6 +395,42 @@ def _stop_editing_mesh_layer(mlayer: QgsMeshLayer, parent: Optional[QWidget]) ->
     layer already in edit mode (applied by QGIS master on removal, see the
     module docstring). Committing or rolling back a mesh frame needs the
     transform from the layer CRS to the map canvas CRS, as in QGIS.
+
+    Checked against the QGIS sources (December 2026):
+
+    * ``src/app/qgisapp.cpp``, branches ``master`` and ``release-4_2``:
+      https://raw.githubusercontent.com/qgis/QGIS/master/src/app/qgisapp.cpp
+      https://raw.githubusercontent.com/qgis/QGIS/release-4_2/src/app/qgisapp.cpp
+      ``QgisApp::removeLayer()`` calls ``toggleEditing(layer, true)`` for
+      every editable layer on master, for vector layers only on 4.2
+      (``if ( vlayer && vlayer->isEditable() && ... )``); the dispatch of
+      ``toggleEditing()`` sends a ``Qgis::LayerType::Mesh`` layer to
+      ``toggleEditingMeshLayer()``. For a layer in edit mode the latter:
+      asks "Stop Editing" (no parent widget) only when ``isModified()``;
+      Save calls ``commitFrameEditing(transform, false)`` and, on failure,
+      pushes the "Mesh editing" / "Unable to save editing for layer" warning;
+      Discard calls ``rollBackFrameEditing(transform, false)`` and, on
+      failure, pushes "Error" / "Problems during roll back" (critical); an
+      unmodified layer is rolled back silently. The layer is repainted after
+      each of them. This function does the same, step for step.
+    * Return value: master initialises ``res`` to true, so a successful
+      Save, Discard or silent rollback returns true and the removal goes on.
+      On release-3_34, release-3_44 and release-4_2 ``res`` starts at false
+      and is never set to true when leaving edit mode, but those branches
+      never call this code on removal (vector layers only). The master
+      behaviour is the one ported here: True on success.
+    * ``QgsCanvasRefreshBlocker``, used by QGIS around the commit and the
+      rollback, is a helper of the QGIS application (a friend class of
+      QgisApp, ``src/app/qgisapp.h``), not part of PyQGIS: it is not
+      reproduced. It only avoids intermediate redraws of the canvas.
+    * API: ``commitFrameEditing(transform, continueEditing=True)``,
+      ``rollBackFrameEditing(transform, continueEditing=True)`` and
+      ``isModified()`` exist in the QgsMeshLayer bindings since QGIS 3.22
+      (``.. versionadded:: 3.22``), with the same signatures in
+      ``python/core/auto_generated/mesh/qgsmeshlayer.sip.in`` (release-3_34,
+      release-3_44) and ``python/PyQt6/core/auto_generated/mesh/
+      qgsmeshlayer.sip.in`` (release-4_2, master): available in every
+      supported version (3.34 and later).
     """
     transform = QgsCoordinateTransform(
         mlayer.crs(),
@@ -453,6 +489,34 @@ def _stop_editing_point_cloud_layer(
     for a layer already in edit mode. Point cloud editing only exists since
     QGIS 3.42: with an older QGIS a point cloud layer is never editable and
     this function is never called.
+
+    Checked against the QGIS sources (December 2026):
+
+    * ``src/app/qgisapp.cpp``, branches ``master`` and ``release-4_2`` (same
+      URLs as in :func:`_stop_editing_mesh_layer`): the dispatch of
+      ``toggleEditing()`` sends a ``Qgis::LayerType::PointCloud`` layer to
+      ``toggleEditingPointCloudLayer()``. For a layer in edit mode it asks
+      "Stop Editing" only when ``isModified()``; Save calls
+      ``commitChanges(true)`` and, on failure, pushes the "Stop editing" /
+      "Unable to save editing for layer" warning; Discard calls
+      ``rollBack()`` and, on failure, pushes "Error" / "Problems during roll
+      back" (critical); an unmodified layer is rolled back silently. Unlike
+      the mesh case, QGIS does not call ``triggerRepaint()`` here, and
+      neither does this function.
+    * Return value: as for mesh layers, ``res`` starts at true on master
+      only (false on release-3_44 and release-4_2, where removal never
+      reaches this code); the master behaviour is ported: True on success.
+      ``QgsCanvasRefreshBlocker`` is not reproduced (QGIS application only).
+    * API: ``commitChanges(stopEditing=True)`` and ``rollBack()`` were added
+      to the QgsPointCloudLayer bindings in QGIS 3.42 (``.. versionadded::
+      3.42`` in ``python/core/auto_generated/pointcloud/
+      qgspointcloudlayer.sip.in`` of release-3_44; absent from release-3_34),
+      with the same signatures in ``python/PyQt6/core/auto_generated/
+      pointcloud/qgspointcloudlayer.sip.in`` of release-4_2 and master, which
+      also override ``isModified()`` and ``supportsEditing()``. Before 3.42,
+      QgsPointCloudLayer does not override ``isEditable()``, whose base
+      version (``QgsMapLayer::isEditable()``, ``src/core/qgsmaplayer.cpp``
+      of release-3_34) returns false, so this function is never reached.
     """
     if not pclayer.isModified():
         with _WaitCursor():

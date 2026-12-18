@@ -79,6 +79,7 @@ plugins:
             Installation: Installation
             Usage: Utilisation
             Safeguards: Garde-fous
+            Settings: Paramètres
             FAQ: FAQ
             Changelog: Historique des versions
             Contributing: Contribuer
@@ -90,6 +91,7 @@ nav:
   - Installation: installation.md
   - Usage: usage.md
   - Safeguards: safeguards.md
+  - Settings: settings.md
   - FAQ: faq.md
   - Changelog: changelog.md
   - Contributing: contributing.md

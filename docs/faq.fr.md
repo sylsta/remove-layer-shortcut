@@ -9,6 +9,8 @@
   d'extensions ne le propose pas.
 - Si le panneau **Couches** est très étroit, l'élargir : le bouton est
   dessiné à droite du nom de la couche.
+- Vérifier les [paramètres](settings.md) : les boutons peuvent être réservés
+  aux groupes, ou retirés de certains types de couches.
 
 ## Le bouton n'a rien supprimé
 
@@ -40,12 +42,27 @@ sont en jeu, et le plugin ne les perd jamais sans demander.
 
 ## Le plugin peut-il supprimer plusieurs couches ou un groupe d'un coup ?
 
-Un groupe, oui : son bouton supprime le groupe avec toutes ses couches et
-ses sous-groupes (voir [Supprimer un groupe](usage.md#supprimer-un-groupe)).
-Plusieurs couches qui ne sont pas dans le même groupe, non : chaque bouton
-supprime sa propre entrée. Les sélectionner dans le panneau **Couches** et
-utiliser la commande *Supprimer la couche/groupe* de QGIS
-(<kbd>Ctrl</kbd>+<kbd>D</kbd>), qui applique les mêmes garde-fous.
+Oui. Le bouton d'un groupe supprime le groupe avec toutes ses couches et ses
+sous-groupes (voir [Supprimer un groupe](usage.md#supprimer-un-groupe)).
+Pour supprimer plusieurs couches ou groupes, les sélectionner dans le
+panneau **Couches**, puis cliquer sur le bouton de l'un d'eux : toute la
+sélection est supprimée, avec les mêmes garde-fous (voir
+[Supprimer la sélection](usage.md#supprimer-la-selection)).
+
+## J'ai cliqué sur le bouton d'une couche et plusieurs couches ont été supprimées
+
+La couche faisait partie d'une sélection de plusieurs entrées : le bouton
+supprime alors toute la sélection, comme la commande *Supprimer la
+couche/groupe* de QGIS. Pour ne supprimer que cette couche, cliquer d'abord
+dessus (elle devient la seule entrée sélectionnée), ou décocher **Un clic
+sur le bouton d'une entrée sélectionnée supprime toute la sélection** dans
+les [paramètres](settings.md#selection).
+
+## Peut-on masquer les boutons des groupes, ou de certaines couches ?
+
+Oui, dans les [paramètres](settings.md) : boutons sur les couches et les
+groupes, sur les couches seulement ou sur les groupes seulement, et types de
+couches sans bouton.
 
 ## Le bouton du groupe a supprimé le groupe, mais l'une de ses couches est encore chargée
 

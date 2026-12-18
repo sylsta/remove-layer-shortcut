@@ -4,10 +4,10 @@ description=Provides a button next to each layer and each group in the layers li
 description[fr]=Ajoute un bouton à côté de chaque couche et de chaque groupe dans la liste des couches pour permettre sa suppression rapide.
 category=Plugins
 hasProcessingProvider=False
-about=  A very small plugin for removing a layer or a group of layers from map canvas by adding convenient buttons directly in the layers panel, with the safeguards of the QGIS "Remove Layer/Group" command.
+about=  A very small plugin for removing a layer or a group of layers from map canvas by adding convenient buttons directly in the layers panel, with the safeguards of the QGIS "Remove Layer/Group" command. A click on the button of a selected entry removes the whole selection; the settings choose whether layers, groups or both get a button, and which layer types get none.
         This plugin is directly inspired by the <a href='https://plugins.qgis.org/plugins/attributeshortcut/'>« Attribute Table Shortcut »</a> plugin created by Angus McBride and uses most of its code.
         Distributed under the GNU General Public License, version 3 or (at your option) any later version.
-about[fr]=  Un petit plugin qui permet de supprimer une couche ou un groupe de couches de la carte en un clic grâce à des boutons qui s'ajoutent dans le panneau "couches", avec les garde-fous de la commande "Supprimer la couche/groupe" de QGIS.
+about[fr]=  Un petit plugin qui permet de supprimer une couche ou un groupe de couches de la carte en un clic grâce à des boutons qui s'ajoutent dans le panneau "couches", avec les garde-fous de la commande "Supprimer la couche/groupe" de QGIS. Un clic sur le bouton d'une entrée sélectionnée supprime toute la sélection ; les paramètres permettent de choisir si les couches, les groupes ou les deux ont un bouton, et quels types de couches n'en ont pas.
             Ce plugin s'inspire directement du plugin <a href='https://plugins.qgis.org/plugins/attributeshortcut/'>« Attribute Table Shortcut »</a> créé par Angus McBride dont il reprend la majeure partie du code.
             Distribué selon les termes de la licence publique générale GNU (GPL), version 3 ou (à votre choix) toute version ultérieure.
 icon=resources/images/mActionRemoveLayer.svg

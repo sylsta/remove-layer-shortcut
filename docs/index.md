@@ -15,7 +15,10 @@ confirmation if it is set to do so. See [Safeguards](safeguards.md).
 - One button per layer and per group, on the right of its name, with the
   icon of the QGIS *Remove Layer* command.
 - Same checks and same dialogs as QGIS, in the language of QGIS.
+- Click the button of a selected entry to remove the whole selection.
 - Hold ++shift++ while clicking to skip the confirmation, as in QGIS.
+- [Settings](settings.md): buttons on layers, groups or both, and layer
+  types without a button.
 - Compatible with QGIS 3.34 to 4.99 (QGIS 3 with Qt5, QGIS 4 with Qt6),
   on Windows, macOS and Linux.
 - Available in English and in French.
@@ -27,6 +30,7 @@ confirmation if it is set to do so. See [Safeguards](safeguards.md).
 | install, update or uninstall the plugin      | [Installation](installation.md)   |
 | learn how to use the button                  | [Usage](usage.md)                 |
 | know what is checked before a removal        | [Safeguards](safeguards.md)       |
+| choose where the buttons are shown           | [Settings](settings.md)           |
 | find an answer to a common question          | [FAQ](faq.md)                     |
 | see what changed in each version             | [Changelog](changelog.md)         |
 | report a bug, translate or improve the code  | [Contributing](contributing.md)   |

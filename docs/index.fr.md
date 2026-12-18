@@ -17,8 +17,12 @@ s'il est configuré pour le faire. Voir [Garde-fous](safeguards.md).
   la commande *Supprimer la couche* de QGIS.
 - Les mêmes vérifications et les mêmes fenêtres que QGIS, dans la langue de
   QGIS.
+- Un clic sur le bouton d'une entrée sélectionnée supprime toute la
+  sélection.
 - Maintenir ++shift++ enfoncée pendant le clic évite la confirmation, comme
   dans QGIS.
+- [Paramètres](settings.md) : boutons sur les couches, les groupes ou les
+  deux, et types de couches sans bouton.
 - Compatible avec QGIS 3.34 à 4.99 (QGIS 3 avec Qt5, QGIS 4 avec Qt6), sous
   Windows, macOS et Linux.
 - Disponible en anglais et en français.
@@ -30,6 +34,7 @@ s'il est configuré pour le faire. Voir [Garde-fous](safeguards.md).
 | installer, mettre à jour ou désinstaller le plugin | [Installation](installation.md)   |
 | apprendre à utiliser le bouton                    | [Utilisation](usage.md)           |
 | savoir ce qui est vérifié avant une suppression   | [Garde-fous](safeguards.md)       |
+| choisir où les boutons s'affichent                | [Paramètres](settings.md)         |
 | trouver la réponse à une question courante        | [FAQ](faq.md)                     |
 | voir les changements de chaque version            | [Historique des versions](changelog.md) |
 | signaler un bogue, traduire ou améliorer le code  | [Contribuer](contributing.md)     |

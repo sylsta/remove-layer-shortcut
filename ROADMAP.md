@@ -28,6 +28,10 @@ What is planned for Remove Layer Shortcut, in order. Done items move to
   native command applied to every layer of the group.
 - Links of `metadata.txt`: documentation on Read the Docs, GitHub repository
   and GitHub issue tracker; version `1.4.0` (three numbers).
+- Settings page (Settings > Options): buttons on layers, groups or both,
+  layer types without a button, removal of the whole selection.
+- Removal of the whole selection from the button of a selected entry.
+- Documentation of the settings and of the removal of the selection (EN/FR).
 
 ## Next
 

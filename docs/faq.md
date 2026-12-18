@@ -8,6 +8,8 @@
   or later. With an older QGIS, the plugin manager does not offer it.
 - If the **Layers** panel is very narrow, widen it: the button is drawn on the
   right of the layer name.
+- Check the [settings](settings.md): the buttons may be kept on groups only,
+  or removed from some types of layers.
 
 ## The button removed nothing
 
@@ -36,11 +38,24 @@ without asking.
 
 ## Can the plugin remove several layers or a group at once?
 
-A group, yes: its button removes the group with all its layers and
-sub-groups (see [Remove a group](usage.md#remove-a-group)). Several layers
-that are not in the same group, no: each button removes its own entry. Select
-them in the **Layers** panel and use the QGIS *Remove Layer/Group* command
-(<kbd>Ctrl</kbd>+<kbd>D</kbd>), which applies the same safeguards.
+Yes. The button of a group removes the group with all its layers and
+sub-groups (see [Remove a group](usage.md#remove-a-group)). To remove
+several layers or groups, select them in the **Layers** panel, then click
+the button of one of them: the whole selection is removed, with the same
+safeguards (see [Remove the selection](usage.md#remove-the-selection)).
+
+## I clicked the button of one layer and several layers were removed
+
+The layer was part of a selection of several entries: the button then
+removes the whole selection, as the QGIS *Remove Layer/Group* command does.
+To remove only that layer, click it first (it becomes the only selected
+entry), or untick **A click on the button of a selected entry removes the
+whole selection** in the [settings](settings.md#selection).
+
+## Can I hide the buttons of the groups, or of some layers?
+
+Yes, in the [settings](settings.md): buttons on layers and groups, on layers
+only or on groups only, and the types of layers without a button.
 
 ## The group button removed the group but one of its layers is still loaded
 

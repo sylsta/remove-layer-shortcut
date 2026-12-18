@@ -18,6 +18,9 @@ command: required layers are protected, unsaved edits are never lost, layers
 used by a running task are kept, and QGIS asks for confirmation if it is set to
 do so (hold <kbd>Shift</kbd> to skip it).
 
+- Click the button of a selected entry to remove the whole selection.
+- Settings (Settings > Options > Remove Layer Shortcut): buttons on layers,
+  groups or both, and layer types without a button.
 - Compatible with QGIS 3.34 to 4.99 (Qt5 and Qt6).
 - Available in English and in French.
 - User documentation (English / French): <https://remove-layer-shortcut.readthedocs.io/>

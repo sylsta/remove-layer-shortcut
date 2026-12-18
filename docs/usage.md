@@ -16,6 +16,9 @@ Every group, at any depth, shows the same button, with the tooltip *Remove
 group*. It is added to the groups already in the project, to new groups, and
 follows a group moved in the tree.
 
+The [settings](settings.md) can keep the buttons on layers only or on groups
+only, and remove them from some types of layers.
+
 Other plugins and QGIS itself may show indicators at the same place (for
 instance the pencil of a layer in edit mode, or the filter of a filtered
 layer): the button simply sits next to them.
@@ -44,6 +47,25 @@ anything is removed: if one layer cannot be removed (required, unsaved edits
 kept with **Cancel**, running task), the whole group stays. A layer that also
 appears outside the group stays in the project, shown by its other entry. An
 empty group is removed without confirmation, as in QGIS.
+
+## Remove the selection
+
+Select several layers or groups in the **Layers** panel (with
+<kbd>Ctrl</kbd>+click or ++shift+++click), then click the button of **one of
+the selected entries**: all the selected entries are removed together, as
+with the QGIS *Remove Layer/Group* command (<kbd>Ctrl</kbd>+<kbd>D</kbd>).
+
+- The confirmation is asked once for all of them (*Remove 3 legend
+  entries?*).
+- The checks run on every layer of the selection, including the layers of
+  the selected groups, before anything is removed: if one of them stops the
+  removal, every selected entry stays, and the selection is selected again.
+- A layer selected together with its own group goes with the group.
+
+Clicking the button of an entry that is **not** selected removes that entry
+only, and leaves the selection alone. To have every button remove its own
+entry only, untick **A click on the button of a selected entry removes the
+whole selection** in the [settings](settings.md#selection).
 
 ## Skip the confirmation
 

@@ -71,6 +71,12 @@ should have, at once. The indicator of a layer is created even when its row
 gets no button, so that changing the settings never needs to wait for the
 layer to be added again.
 
+A click on the button of an entry that belongs to a selection of several
+entries removes the whole selection (setting "remove_selection", on by
+default): the selection at the mouse press is recorded by a
+:class:`~remove_layer_shortcut.gui.selection_tracker.SelectionTracker` on
+the layers panel, shared by every indicator.
+
 The plugin also adds a "Remove Layer Shortcut" entry to the Plugins menu of
 QGIS, with "Settings" (opens the Options dialog on the plugin's page) and
 "Help" (opens the user documentation).
@@ -109,6 +115,7 @@ from remove_layer_shortcut.gui.layer_tree_indicator import (
     RemoveGroupShortcutIndicator,
     RemoveLayerShortcutIndicator,
 )
+from remove_layer_shortcut.gui.selection_tracker import SelectionTracker
 from remove_layer_shortcut.toolbelt.preferences import (
     PlgOptionsManager,
     PlgSettingsStructure,
@@ -156,6 +163,10 @@ class RemoveLayerShortcutPlugin(QObject):
         # created by initGui and removed by unload.
         self.options_factory: PlgOptionsFactory | None = None
         self.menu_actions: list[QAction] = []
+        # Records the selection of the layers panel at each mouse press, for
+        # the indicators (a click on an entry of a selection removes the
+        # whole selection). Created by initGui, removed by unload.
+        self.selection_tracker: SelectionTracker | None = None
 
         # Print the version in the QGIS Python console / standard output,
         # as the plugin always did: handy to know which version is loaded.
@@ -223,9 +234,14 @@ class RemoveLayerShortcutPlugin(QObject):
         self.iface.registerOptionsWidgetFactory(self.options_factory)
         self._add_menu_actions()
 
+        # Before any indicator is created: they all share the tracker.
+        self.selection_tracker = SelectionTracker(
+            self.iface.layerTreeView(), enabled=self.settings.remove_selection
+        )
+
         # Layers already in the project (plugin enabled while a project is
         # open, or QGIS started with a project) get their indicator now.
-        self.group_indicator = RemoveGroupShortcutIndicator()
+        self.group_indicator = RemoveGroupShortcutIndicator(self.selection_tracker)
 
         for layer in project.mapLayers().values():
             self.map_layer_added(layer)
@@ -249,6 +265,10 @@ class RemoveLayerShortcutPlugin(QObject):
         if self.group_indicator is not None:
             self.group_indicator.deleteLater()
             self.group_indicator = None
+        if self.selection_tracker is not None:
+            self.selection_tracker.uninstall()
+            self.selection_tracker.deleteLater()
+            self.selection_tracker = None
 
         # Settings page and menu entries: QGIS keeps both until they are
         # removed, even once the plugin is disabled.
@@ -275,7 +295,7 @@ class RemoveLayerShortcutPlugin(QObject):
         try:
             indicator = self.indicators[layer_id]
         except KeyError:
-            indicator = RemoveLayerShortcutIndicator(layer_id)
+            indicator = RemoveLayerShortcutIndicator(layer_id, self.selection_tracker)
             self.indicators[layer_id] = indicator
 
         layer_tree_layer = QgsProject.instance().layerTreeRoot().findLayer(layer_id)
@@ -373,6 +393,8 @@ class RemoveLayerShortcutPlugin(QObject):
         indicators changed.
         """
         self.settings = PlgOptionsManager.get_plg_settings()
+        if self.selection_tracker is not None:
+            self.selection_tracker.enabled = self.settings.remove_selection
         for node in self._all_nodes(QgsProject.instance().layerTreeRoot()):
             self._detach_indicator(node)
             self._attach_indicator(node)

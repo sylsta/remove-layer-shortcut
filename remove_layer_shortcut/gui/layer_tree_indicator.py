@@ -39,6 +39,13 @@ layers, filters, edit mode...). This plugin attaches:
 A click on either goes through the same safeguards as the native "Remove
 Layer" command (see :mod:`remove_layer_shortcut.core.layer_removal`).
 
+When the clicked entry belongs to a selection of several entries of the
+layers panel, the whole selection is removed instead, as the native command
+removes the selected entries; the selection is the one recorded when the
+mouse button was pressed (see
+:mod:`remove_layer_shortcut.gui.selection_tracker`, which explains why the
+selection seen at the click is not the right one).
+
 QGIS draws indicators and handles their clicks for any node of the tree,
 groups included (QgsLayerTreeViewItemDelegate looks the indicators up by
 node, whatever its type; QGIS itself puts its "embedded" indicator on groups
@@ -54,8 +61,14 @@ from qgis.gui import QgsLayerTreeViewIndicator
 from qgis.PyQt.QtCore import QCoreApplication, QModelIndex
 
 from remove_layer_shortcut.core.layer_removal import (
+    node_at_index,
     remove_group_with_safeguards,
     remove_layer_with_safeguards,
+    remove_nodes_with_safeguards,
+)
+from remove_layer_shortcut.gui.selection_tracker import (
+    SelectionTracker,
+    selection_to_remove,
 )
 
 # The icon of the native "Remove Layer" action, taken from the active QGIS
@@ -99,6 +112,38 @@ def remove_group_tooltip() -> str:
     return QCoreApplication.translate("RemoveLayerShortcut", "Remove group")
 
 
+def remove_selection_if_clicked_in_it(
+    clicked: object, tracker: Optional[SelectionTracker]
+) -> Optional[bool]:
+    """Remove the selection of the layers panel if the click was part of it.
+
+    Shared by the layer and the group indicators. The selection recorded at
+    the mouse press is taken from the tracker (so that it serves one click
+    only); :func:`~remove_layer_shortcut.gui.selection_tracker.selection_to_remove`
+    decides whether the click removes it. The selected entries then go
+    through the safeguards of the native command, all together, as in
+    QgisApp::removeLayer(): one refusal or one Cancel keeps every entry.
+    When they are kept, the selection that the click reduced to one row is
+    selected again.
+
+    :param clicked: the layer tree node of the clicked row, or None.
+    :param tracker: the tracker of the layers panel; None when the
+        indicator has none (then only the clicked entry is removed).
+    :return: True or False (removed or kept) when the click concerned the
+        selection, None when only the clicked entry is to be removed.
+    """
+    if tracker is None:
+        return None
+    snapshot = tracker.take()
+    nodes = selection_to_remove(clicked, snapshot)
+    if nodes is None:
+        return None
+    removed = remove_nodes_with_safeguards(nodes)
+    if not removed:
+        tracker.restore(snapshot)
+    return removed
+
+
 class RemoveLayerShortcutIndicator(QgsLayerTreeViewIndicator):
     """Indicator showing the "remove layer" button next to a layer.
 
@@ -106,16 +151,21 @@ class RemoveLayerShortcutIndicator(QgsLayerTreeViewIndicator):
     layer's node in the layers panel and removes that layer when clicked.
     """
 
-    def __init__(self, layer_id: str) -> None:
+    def __init__(
+        self, layer_id: str, tracker: Optional[SelectionTracker] = None
+    ) -> None:
         """Build the indicator of one layer.
 
         :param layer_id: id of the layer (QgsMapLayer.id()) that a click on
             this indicator removes. The id is kept rather than the layer
             itself, so that the indicator never holds a dangling reference to
             a layer deleted meanwhile.
+        :param tracker: selection tracker of the layers panel; without it, a
+            click removes the layer only, whatever the selection.
         """
         super().__init__()
         self.layer_id = layer_id
+        self.tracker = tracker
         self.setIcon(REMOVE_LAYER_ICON)
         # Translated now, once the plugin's translator is installed.
         self.setToolTip(remove_layer_tooltip())
@@ -130,8 +180,16 @@ class RemoveLayerShortcutIndicator(QgsLayerTreeViewIndicator):
         the "Remove legend entries?" confirmation are handled exactly as by
         QGIS' own "Remove Layer" command (see core/layer_removal.py).
 
-        :return: True when the layer was removed, False when it was kept.
+        When the clicked row belongs to a selection of several entries, the
+        whole selection is removed instead (see
+        :func:`remove_selection_if_clicked_in_it`).
+
+        :return: True when the layer (or the selection) was removed, False
+            when it was kept.
         """
+        removed = remove_selection_if_clicked_in_it(node_at_index(index), self.tracker)
+        if removed is not None:
+            return removed
         return remove_layer_with_safeguards(self.layer_id, index)
 
 
@@ -146,9 +204,14 @@ class RemoveGroupShortcutIndicator(QgsLayerTreeViewIndicator):
     group never holds a reference to an indicator that could outlive it.
     """
 
-    def __init__(self) -> None:
-        """Build the shared group indicator."""
+    def __init__(self, tracker: Optional[SelectionTracker] = None) -> None:
+        """Build the shared group indicator.
+
+        :param tracker: selection tracker of the layers panel; without it, a
+            click removes the group only, whatever the selection.
+        """
         super().__init__()
+        self.tracker = tracker
         self.setIcon(REMOVE_LAYER_ICON)
         self.setToolTip(remove_group_tooltip())
         self.clicked.connect(self.remove_group)
@@ -165,6 +228,14 @@ class RemoveGroupShortcutIndicator(QgsLayerTreeViewIndicator):
         :param index: index of the clicked row of the layers panel. Without
             a valid index, nothing can tell which group was clicked, and
             nothing is removed.
-        :return: True when the group was removed, False when it was kept.
+        When the clicked row belongs to a selection of several entries, the
+        whole selection is removed instead (see
+        :func:`remove_selection_if_clicked_in_it`).
+
+        :return: True when the group (or the selection) was removed, False
+            when it was kept.
         """
+        removed = remove_selection_if_clicked_in_it(node_at_index(index), self.tracker)
+        if removed is not None:
+            return removed
         return remove_group_with_safeguards(index)

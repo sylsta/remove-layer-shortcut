@@ -19,6 +19,10 @@ QGIS 3.42: those tests are skipped with an older QGIS), layers
 used by a running task are refused, and the "qgis/askToDeleteLayers"
 confirmation is asked unless Shift is held down.
 
+Also checked: the settings (buttons on layers and/or groups, excluded layer
+types, applied at once) and the removal of the whole selection when the
+clicked entry belongs to it, with real mouse clicks on the layers panel.
+
 Every dialog is answered by the ``dialogs`` fixture (autouse): a modal dialog
 would otherwise block the test run forever.
 """
@@ -2011,3 +2015,341 @@ def test_documentation_url_follows_the_language(locale: str, expected: str) -> N
             settings.setValue("locale/userLocale", previous)
         else:
             settings.remove("locale/userLocale")
+
+
+# ---------------------------------------------------------------------------
+# Selection: a click on the button of an entry that belongs to a selection
+# of several entries removes the whole selection (setting on by default).
+#
+# The clicks go through the real view (QTest): the press records the
+# selection, the release reduces it to the clicked row, as Qt does before
+# the button learns that it was clicked; then the button's clicked signal is
+# emitted, as QgsLayerTreeViewItemDelegate does when the release happened
+# over the button.
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def shown_view(layer_tree_view):
+    """Show the layers panel, so that its rows have a position to click."""
+    layer_tree_view.resize(400, 300)
+    layer_tree_view.show()
+    QApplication.processEvents()
+    yield layer_tree_view
+    layer_tree_view.selectionModel().clear()
+    layer_tree_view.hide()
+
+
+def select_nodes(view, nodes) -> None:
+    """Select ``nodes`` in the layers panel, as a Ctrl+click on each would."""
+    from qgis.PyQt.QtCore import QItemSelection, QItemSelectionModel
+
+    selection = QItemSelection()
+    for node in nodes:
+        index = view.node2index(node)
+        assert index.isValid()
+        selection.select(index, index)
+    view.selectionModel().select(
+        selection,
+        QItemSelectionModel.SelectionFlag.ClearAndSelect
+        | QItemSelectionModel.SelectionFlag.Rows,
+    )
+
+
+def click_button_of(view, indicator, node) -> None:
+    """Click the row of ``node``, then its button, as QGIS sequences them."""
+    from qgis.PyQt.QtTest import QTest
+
+    index = view.node2index(node)
+    view.scrollTo(index)
+    QApplication.processEvents()
+    position = view.visualRect(index).center()
+    QTest.mouseClick(
+        view.viewport(),
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+        position,
+    )
+    indicator.clicked.emit(view.node2index(node))
+
+
+def three_layers() -> list[QgsVectorLayer]:
+    """Three layers at the root of the project, "one", "two" and "three"."""
+    layers = [new_layer(name) for name in ("one", "two", "three")]
+    for layer in layers:
+        QgsProject.instance().addMapLayer(layer)
+    return layers
+
+
+def layer_nodes(layers) -> list:
+    """The tree nodes of ``layers``."""
+    root = QgsProject.instance().layerTreeRoot()
+    return [root.findLayer(layer.id()) for layer in layers]
+
+
+def test_qt_reduces_the_selection_before_the_click(plugin, shown_view) -> None:
+    """Why the plugin records the selection at the press (Qt 5 and Qt 6).
+
+    A plain click on a selected row leaves only that row selected by the
+    time clicked() is emitted; the tracker kept the selection of the press.
+    """
+    layers = three_layers()
+    nodes = layer_nodes(layers)
+    select_nodes(shown_view, nodes)
+    assert len(shown_view.selectedNodes()) == 3
+
+    from qgis.PyQt.QtTest import QTest
+
+    index = shown_view.node2index(nodes[1])
+    QTest.mouseClick(
+        shown_view.viewport(),
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+        shown_view.visualRect(index).center(),
+    )
+
+    assert [n.name() for n in shown_view.selectedNodes()] == ["two"]
+    snapshot = plugin.selection_tracker.take()
+    assert snapshot is not None
+    assert sorted(n.name() for n in snapshot.nodes) == ["one", "three", "two"]
+    # One click, one use.
+    assert plugin.selection_tracker.take() is None
+
+
+def test_real_click_on_the_button_removes_the_selection(
+    plugin, shown_view, no_confirmation
+) -> None:
+    """End to end: a real mouse click on the button of a selected layer.
+
+    Nothing is simulated here: QTest clicks the viewport, and the view's
+    delegate emits the indicator's clicked signal when the release happens
+    over the button. The buttons are drawn at the right end of the row; the
+    exact position depends on the style, so the rightmost pixels of the row
+    are tried from right to left until the button answers.
+    """
+    from qgis.PyQt.QtCore import QPoint
+    from qgis.PyQt.QtTest import QTest
+
+    layers = three_layers()
+    ids = [layer.id() for layer in layers]
+    nodes = layer_nodes(layers)
+    indicator = plugin.indicators[ids[1]]
+    clicks: list[bool] = []
+    indicator.clicked.connect(lambda _index: clicks.append(True))
+    rect = shown_view.visualRect(shown_view.node2index(nodes[1]))
+
+    for x in range(rect.right(), rect.right() - 60, -2):
+        select_nodes(shown_view, nodes)
+        QTest.mouseClick(
+            shown_view.viewport(),
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+            QPoint(x, rect.center().y()),
+        )
+        if clicks:
+            break
+        # Two clicks too close in time would make a double click.
+        QTest.qWait(QApplication.doubleClickInterval() + 50)
+
+    assert clicks, "the button of the row was not found"
+    project = QgsProject.instance()
+    assert all(project.mapLayer(layer_id) is None for layer_id in ids)
+
+
+def test_click_in_selection_removes_the_selection(
+    plugin, shown_view, no_confirmation
+) -> None:
+    """The button of a selected layer removes every selected layer."""
+    layers = three_layers()
+    ids = [layer.id() for layer in layers]
+    nodes = layer_nodes(layers)
+    select_nodes(shown_view, nodes)
+
+    click_button_of(shown_view, plugin.indicators[ids[1]], nodes[1])
+
+    project = QgsProject.instance()
+    assert all(project.mapLayer(layer_id) is None for layer_id in ids)
+
+
+def test_click_outside_selection_removes_its_entry_only(
+    plugin, shown_view, no_confirmation
+) -> None:
+    """The button of a layer outside the selection leaves the selection alone."""
+    layers = three_layers()
+    ids = [layer.id() for layer in layers]
+    nodes = layer_nodes(layers)
+    select_nodes(shown_view, nodes[:2])
+
+    click_button_of(shown_view, plugin.indicators[ids[2]], nodes[2])
+
+    project = QgsProject.instance()
+    assert project.mapLayer(ids[2]) is None
+    assert project.mapLayer(ids[0]) is not None
+    assert project.mapLayer(ids[1]) is not None
+
+
+def test_click_on_single_selected_entry_removes_it_only(
+    plugin, shown_view, no_confirmation
+) -> None:
+    """A selection of one entry is just the clicked entry."""
+    layers = three_layers()
+    ids = [layer.id() for layer in layers]
+    nodes = layer_nodes(layers)
+    select_nodes(shown_view, nodes[:1])
+
+    click_button_of(shown_view, plugin.indicators[ids[0]], nodes[0])
+
+    project = QgsProject.instance()
+    assert project.mapLayer(ids[0]) is None
+    assert project.mapLayer(ids[1]) is not None
+
+
+def test_selection_setting_off_removes_the_clicked_entry_only(
+    plugin, plugin_settings, shown_view, no_confirmation
+) -> None:
+    """With the setting off, the button ignores the selection."""
+    plugin_settings(remove_selection=False)
+    plugin.apply_settings()
+    layers = three_layers()
+    ids = [layer.id() for layer in layers]
+    nodes = layer_nodes(layers)
+    select_nodes(shown_view, nodes)
+
+    click_button_of(shown_view, plugin.indicators[ids[1]], nodes[1])
+
+    project = QgsProject.instance()
+    assert project.mapLayer(ids[1]) is None
+    assert project.mapLayer(ids[0]) is not None
+    assert project.mapLayer(ids[2]) is not None
+
+
+def test_selection_confirmation_counts_entries_and_cancel_restores(
+    plugin, shown_view, ask_to_delete, dialogs
+) -> None:
+    """One confirmation for the selection; Cancel keeps it, selected again."""
+    ask_to_delete(True)
+    layers = three_layers()
+    ids = [layer.id() for layer in layers]
+    nodes = layer_nodes(layers)
+    select_nodes(shown_view, nodes)
+
+    click_button_of(shown_view, plugin.indicators[ids[0]], nodes[0])
+
+    assert len(dialogs.calls) == 1
+    text = dialogs.calls[0][2]
+    assert "3" in text and "%n" not in text
+    project = QgsProject.instance()
+    assert all(project.mapLayer(layer_id) is not None for layer_id in ids)
+    # The click had reduced the selection to one row: it is back.
+    assert sorted(n.name() for n in shown_view.selectedNodes()) == [
+        "one",
+        "three",
+        "two",
+    ]
+
+
+def test_selection_with_required_layer_is_kept_whole(
+    plugin, shown_view, no_confirmation, dialogs
+) -> None:
+    """One required layer in the selection keeps every selected entry."""
+    layers = three_layers()
+    ids = [layer.id() for layer in layers]
+    make_required(layers[2])
+    nodes = layer_nodes(layers)
+    select_nodes(shown_view, nodes)
+
+    click_button_of(shown_view, plugin.indicators[ids[0]], nodes[0])
+
+    project = QgsProject.instance()
+    assert all(project.mapLayer(layer_id) is not None for layer_id in ids)
+    assert len(dialogs.calls) == 1
+
+
+def test_group_button_in_selection_removes_the_selection(
+    plugin, shown_view, nested_groups, no_confirmation
+) -> None:
+    """The group button removes the selection when the group is part of it."""
+    other = new_layer("other")
+    other_id = other.id()
+    QgsProject.instance().addMapLayer(other)
+    root = QgsProject.instance().layerTreeRoot()
+    outer = nested_groups["outer"]
+    select_nodes(shown_view, [outer, root.findLayer(other_id)])
+
+    click_button_of(shown_view, plugin.group_indicator, outer)
+
+    project = QgsProject.instance()
+    assert project.mapLayer(other_id) is None
+    assert project.mapLayer(nested_groups["a"]) is None
+    assert project.mapLayer(nested_groups["b"]) is None
+
+
+def test_layer_selected_with_its_group_removes_the_group(
+    plugin, shown_view, nested_groups, no_confirmation, dialogs
+) -> None:
+    """A group and one of its layers selected: the group goes, as in QGIS."""
+    from remove_layer_shortcut.gui.selection_tracker import (
+        SelectionSnapshot,
+        selection_to_remove,
+    )
+
+    outer = nested_groups["outer"]
+    layer_node = outer.findLayer(nested_groups["a"])
+    snapshot = SelectionSnapshot(nodes=[outer, layer_node], top_nodes=[outer])
+    nodes = selection_to_remove(layer_node, snapshot)
+    assert nodes is not None and len(nodes) == 1 and nodes[0] is outer
+
+    select_nodes(shown_view, [outer, layer_node])
+    click_button_of(shown_view, plugin.indicators[nested_groups["a"]], layer_node)
+
+    project = QgsProject.instance()
+    assert project.mapLayer(nested_groups["a"]) is None
+    assert project.mapLayer(nested_groups["b"]) is None
+    assert root_children_names() == []
+
+
+def root_children_names() -> list[str]:
+    """Names of the entries at the root of the layers panel."""
+    return [child.name() for child in QgsProject.instance().layerTreeRoot().children()]
+
+
+def test_click_without_mouse_press_removes_its_entry_only(
+    plugin, layer_tree_view, no_confirmation
+) -> None:
+    """A click that did not come through the mouse ignores the selection."""
+    layers = three_layers()
+    ids = [layer.id() for layer in layers]
+    select_nodes(layer_tree_view, layer_nodes(layers))
+
+    click(plugin.indicators[ids[1]])
+
+    project = QgsProject.instance()
+    assert project.mapLayer(ids[1]) is None
+    assert project.mapLayer(ids[0]) is not None
+
+
+def test_settings_page_saves_the_selection_setting(plugin_settings) -> None:
+    """The "whole selection" check box is shown and saved by the page."""
+    from remove_layer_shortcut.gui.dlg_settings import ConfigOptionsPage
+    from remove_layer_shortcut.toolbelt.preferences import PlgOptionsManager
+
+    page = ConfigOptionsPage(None)
+    try:
+        assert page.opt_remove_selection.isChecked()
+        page.opt_remove_selection.setChecked(False)
+        page.apply()
+        assert PlgOptionsManager.get_plg_settings().remove_selection is False
+    finally:
+        page.deleteLater()
+
+
+def test_unload_removes_the_selection_tracker(
+    plugin_class, qgis_iface, layer_tree_view, qgis_new_project
+) -> None:
+    """Once the plugin is unloaded, the presses are no longer recorded."""
+    instance = plugin_class(qgis_iface)
+    instance.initGui()
+    tracker = instance.selection_tracker
+    instance.unload()
+    assert instance.selection_tracker is None
+    assert tracker.take() is None

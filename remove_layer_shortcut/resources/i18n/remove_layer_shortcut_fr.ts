@@ -4,7 +4,7 @@
 <context>
     <name>RemoveLayerShortcut</name>
     <message>
-        <location filename="../../gui/layer_tree_indicator.py" line="88"/>
+        <location filename="../../gui/layer_tree_indicator.py" line="101"/>
         <source>Remove layer</source>
         <translation>Supprimer la couche</translation>
     </message>
@@ -14,7 +14,7 @@
         <translation>La couche {} contient des modifications non enregistrées. Enregistrez-les ou abandonnez-les, puis réessayez.</translation>
     </message>
     <message>
-        <location filename="../../gui/layer_tree_indicator.py" line="99"/>
+        <location filename="../../gui/layer_tree_indicator.py" line="112"/>
         <source>Remove group</source>
         <translation>Supprimer le groupe</translation>
     </message>
@@ -49,12 +49,12 @@
         <translation>Les couches des types cochés n'ont pas de bouton. Elles sont tout de même supprimées avec leur groupe ou avec la sélection.</translation>
     </message>
     <message>
-        <location filename="../../plugin_main.py" line="399"/>
+        <location filename="../../plugin_main.py" line="421"/>
         <source>Help</source>
         <translation>Aide</translation>
     </message>
     <message>
-        <location filename="../../gui/dlg_settings.ui" line="115"/>
+        <location filename="../../gui/dlg_settings.ui" line="131"/>
         <source>Reset to default settings</source>
         <translation>Rétablir les paramètres par défaut</translation>
     </message>
@@ -99,9 +99,19 @@
         <translation>Couches d'extension</translation>
     </message>
     <message>
-        <location filename="../../plugin_main.py" line="389"/>
+        <location filename="../../plugin_main.py" line="411"/>
         <source>Settings</source>
         <translation>Paramètres</translation>
+    </message>
+    <message>
+        <location filename="../../gui/dlg_settings.ui" line="93"/>
+        <source>Selection</source>
+        <translation>Sélection</translation>
+    </message>
+    <message>
+        <location filename="../../gui/dlg_settings.ui" line="99"/>
+        <source>A click on the button of a selected entry removes the whole selection</source>
+        <translation>Un clic sur le bouton d'une entrée sélectionnée supprime toute la sélection</translation>
     </message>
 </context>
 </TS>

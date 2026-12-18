@@ -6,6 +6,7 @@ FORMS =	../../gui/dlg_settings.ui
 SOURCES =	../../core/layer_removal.py \
 	../../gui/dlg_settings.py \
 	../../gui/layer_tree_indicator.py \
+	../../gui/selection_tracker.py \
 	../../plugin_main.py \
 	../../toolbelt/preferences.py
 

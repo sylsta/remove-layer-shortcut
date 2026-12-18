@@ -88,6 +88,22 @@
     </widget>
    </item>
    <item>
+    <widget class="QGroupBox" name="grp_selection">
+     <property name="title">
+      <string>Selection</string>
+     </property>
+     <layout class="QVBoxLayout" name="lay_selection">
+      <item>
+       <widget class="QCheckBox" name="opt_remove_selection">
+        <property name="text">
+         <string>A click on the button of a selected entry removes the whole selection</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
     <layout class="QHBoxLayout" name="lay_actions">
      <item>
       <widget class="QPushButton" name="btn_help">

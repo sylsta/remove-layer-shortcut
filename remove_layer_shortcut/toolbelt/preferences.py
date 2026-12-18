@@ -131,8 +131,10 @@ def split_layer_types(value: str) -> set[str]:
 class PlgSettingsStructure:
     """The settings of the plugin, with their default values.
 
-    The defaults reproduce the behaviour of the plugin before it had
-    settings: a button on every layer and every group.
+    The defaults give a button to every layer and every group, as before
+    the plugin had settings. The removal of the whole selection is on by
+    default: it is what the native "Remove Layer/Group" command does with
+    the selected entries.
     """
 
     # Rows of the layers panel that get a button: BUTTONS_ON_BOTH,
@@ -141,6 +143,12 @@ class PlgSettingsStructure:
     # Layer types whose layers get no button, as stored: comma-separated
     # names of Qgis.LayerType members (see split_layer_types()).
     excluded_layer_types: str = ""
+    # A click on the button of an entry that belongs to a selection of
+    # several entries removes the whole selection (the entries selected when
+    # the mouse button was pressed), as the native "Remove Layer/Group"
+    # command removes the selected entries. Off: the button removes its own
+    # entry only, whatever the selection.
+    remove_selection: bool = True
     # Version of the plugin that saved the settings, as in the template:
     # lets a later version convert settings written by an older one.
     version: str = __version__

@@ -183,6 +183,7 @@ class ConfigOptionsPage(FORM_CLASS, QgsOptionsPageWidget):
         settings.excluded_layer_types = join_layer_types(
             {name for name, box in self.layer_type_boxes.items() if box.isChecked()}
         )
+        settings.remove_selection = self.opt_remove_selection.isChecked()
         return settings
 
     def load_settings(self, settings: Optional[PlgSettingsStructure] = None) -> None:
@@ -199,6 +200,7 @@ class ConfigOptionsPage(FORM_CLASS, QgsOptionsPageWidget):
         excluded = settings.excluded_layer_type_names
         for name, box in self.layer_type_boxes.items():
             box.setChecked(name in excluded)
+        self.opt_remove_selection.setChecked(settings.remove_selection)
         self._update_enabled_state()
 
     def apply(self) -> None:

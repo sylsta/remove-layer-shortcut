@@ -101,13 +101,12 @@ def test_version_is_valid(metadata: ConfigParser) -> None:
     Version(metadata.get("general", "version"))
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="metadata.txt still holds the two-part version 1.3; the next "
-    "release must use X.Y.Z (the package job compares it with the X.Y.Z tag).",
-)
 def test_version_is_x_y_z(metadata: ConfigParser) -> None:
-    """The version has exactly three numeric parts, like the release tags."""
+    """The version has exactly three numeric parts, like the release tags.
+
+    The package job compares it with the X.Y.Z tag being released. It was an
+    expected failure while metadata.txt held the two-part version 1.3.
+    """
     version = metadata.get("general", "version")
     assert re.fullmatch(r"\d+\.\d+\.\d+", version), f"{version} is not X.Y.Z"
 

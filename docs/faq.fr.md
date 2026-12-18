@@ -69,6 +69,6 @@ Oui. Le plugin prend en charge QGIS 3.34 à 4.99, avec Qt5 (QGIS 3) et Qt6
 ## Où signaler un bogue ou demander une fonctionnalité ?
 
 Dans le
-[gestionnaire de tickets du dépôt GitLab](https://gitlab.huma-num.fr/sthery/remove-layer-shortcut/-/issues).
+[gestionnaire de tickets du dépôt GitHub](https://github.com/sylsta/remove-layer-shortcut/issues).
 Merci d'indiquer les versions de QGIS et du plugin, votre système
 d'exploitation et les étapes qui mènent au problème.

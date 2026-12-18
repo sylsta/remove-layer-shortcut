@@ -2,14 +2,14 @@
 
 Remove Layer Shortcut est développé sur
 [GitLab Huma-Num](https://gitlab.huma-num.fr/sthery/remove-layer-shortcut).
-Le [dépôt GitHub](https://github.com/sylsta/remove-layer-shortcut) n'est
-qu'un miroir en lecture seule : ne pas y ouvrir de tickets ni de pull
-requests.
+Le [dépôt GitHub](https://github.com/sylsta/remove-layer-shortcut) en est
+un miroir : ne pas y ouvrir de pull requests, mais y signaler les bogues et
+proposer les idées dans son gestionnaire de tickets.
 
 ## Signaler un bogue ou proposer une idée
 
 Ouvrir un ticket dans le
-[gestionnaire de tickets](https://gitlab.huma-num.fr/sthery/remove-layer-shortcut/-/issues),
+[gestionnaire de tickets](https://github.com/sylsta/remove-layer-shortcut/issues),
 en indiquant les versions de QGIS et du plugin, le système d'exploitation et
 les étapes qui mènent au problème. Une capture d'écran de la fenêtre ou de la
 barre de messages aide.

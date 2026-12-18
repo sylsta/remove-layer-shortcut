@@ -23,6 +23,8 @@ How to write this file (see also PUBLISHING.md):
 
 ## Unreleased
 
+- Changed: the links of metadata.txt, shown on plugins.qgis.org and in the QGIS plugin manager, point to the user documentation on Read the Docs (homepage), to the GitHub repository (repository) and to its issue tracker (tracker), instead of the GitLab Huma-Num repository. Bugs and feature requests are now reported in the GitHub issue tracker (README, CONTRIBUTING, documentation, bug report template); the code is still developed on GitLab Huma-Num.
+- Changed: the version has three numbers (1.4.0), like the release tags.
 - Added: a "Remove group" button on every group of the layers panel (one indicator shared by all groups). It removes the group with all its layers and sub-groups through the safeguards of the native QGIS command (QgisApp::removeLayer with a group selected, QGIS 3.34 to 4.x): every layer of the group, each once, is checked in the order of the tree; one required layer, one Cancel on unsaved edits or one running task keeps the whole group; the confirmation counts the removed entries ("Remove 1 legend entries?" for a group), lists the hidden layers among the group's direct children, and is not asked for an empty group; the group layer of a group rendered as a group is removed with it; layers that still have another entry in the tree stay in the project. French tooltip: "Supprimer le groupe".
 - Changed: the layer button removes the clicked entry only, as the native command does: a layer that has another entry in the layer tree stays in the project (it was removed from the project with all its entries).
 - Changed: the "Required Layers" and "Active Tasks" warnings list every layer or task concerned in a single dialog, as in QGIS.

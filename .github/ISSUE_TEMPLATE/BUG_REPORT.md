@@ -1,9 +1,16 @@
+---
+name: Bug report
+about: Report a bug or a crash of the Remove Layer Shortcut plugin
+labels: bug
+---
+
 <!--
 
 Thanks for taking the time to fill out this bug report correctly.
 
-Please report only issues related to the plugin. Issues are tracked on GitLab
-(gitlab.huma-num.fr), GitHub being a read-only mirror.
+Please report only issues related to the plugin. Issues are tracked on the
+GitHub repository (the tracker linked from plugins.qgis.org); the code itself
+is developed on GitLab Huma-Num, GitHub being its mirror.
 
 -->
 

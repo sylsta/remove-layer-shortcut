@@ -19,10 +19,14 @@ site_author: Sylvain Théry - CNRS - UMR 5281 ART-Dev
 # Read the Docs sets READTHEDOCS_CANONICAL_URL during its builds; locally
 # the variable is absent and MkDocs falls back to relative URLs.
 site_url: !ENV [READTHEDOCS_CANONICAL_URL, ""]
-# The main repository is on GitLab (Huma-Num); GitHub is only a mirror.
-repo_url: https://gitlab.huma-num.fr/sthery/remove-layer-shortcut
-repo_name: sthery/remove-layer-shortcut
-edit_uri: -/edit/main/docs/
+# The repository link of the documentation points to the public GitHub
+# repository, where users report issues (same link as "repository" in
+# metadata.txt). The code is developed on GitLab (Huma-Num), GitHub being its
+# mirror: the "edit this page" link therefore keeps pointing to GitLab (an
+# absolute edit_uri overrides repo_url).
+repo_url: https://github.com/sylsta/remove-layer-shortcut
+repo_name: sylsta/remove-layer-shortcut
+edit_uri: https://gitlab.huma-num.fr/sthery/remove-layer-shortcut/-/edit/main/docs/
 copyright: Copyright &copy; 2025-2026 Sylvain Théry - CNRS - UMR 5281 ART-Dev - GPL v3+
 
 docs_dir: docs
@@ -33,7 +37,7 @@ theme:
   # French for the French pages.
   language: en
   icon:
-    repo: fontawesome/brands/gitlab
+    repo: fontawesome/brands/github
   features:
     - navigation.footer
     - search.highlight

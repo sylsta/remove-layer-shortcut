@@ -7,13 +7,18 @@ to propose changes to this document in a merge request.
 
 ## Where to contribute
 
-The main repository is on GitLab Huma-Num:
-<https://gitlab.huma-num.fr/sthery/remove-layer-shortcut>. Open issues and
-merge requests there.
+The code is developed on GitLab Huma-Num:
+<https://gitlab.huma-num.fr/sthery/remove-layer-shortcut>. Open merge requests
+there.
 
 The GitHub repository (<https://github.com/sylsta/remove-layer-shortcut>) is a
 mirror, overwritten by the GitLab CI at every push to `main`: anything pushed
-directly to GitHub is lost.
+directly to GitHub is lost, so do not open pull requests there. Its
+[issue tracker](https://github.com/sylsta/remove-layer-shortcut/issues) is, however, the
+place for bug reports and feature requests: it is the tracker linked from
+plugins.qgis.org and from the QGIS plugin manager (`tracker` in
+`metadata.txt`). The bug report template is in
+`.github/ISSUE_TEMPLATE/BUG_REPORT.md`.
 
 ## Supported versions
 

@@ -26,12 +26,15 @@ What is planned for Remove Layer Shortcut, in order. Done items move to
   `metadata.txt`, README badge, documentation).
 - Removal of groups: a button on every group, with the safeguards of the
   native command applied to every layer of the group.
+- Links of `metadata.txt`: documentation on Read the Docs, GitHub repository
+  and GitHub issue tracker; version `1.4.0` (three numbers).
 
 ## Next
 
-1. **First release with a three-part version** (`1.4.0`): follow
-   [PUBLISHING.md](PUBLISHING.md); this also turns the expected failure of the
-   `X.Y.Z` version test into a pass.
+1. **Release 1.4.0**, the first release with a three-part version:
+   `metadata.txt` and the README badge already hold `1.4.0`; follow
+   [PUBLISHING.md](PUBLISHING.md) to date the CHANGELOG section and push the
+   `1.4.0` tag.
 
 ## Later
 

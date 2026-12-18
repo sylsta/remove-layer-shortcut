@@ -2,7 +2,7 @@
 
 [![GitLab pipeline](https://gitlab.huma-num.fr/sthery/remove-layer-shortcut/badges/main/pipeline.svg)](https://gitlab.huma-num.fr/sthery/remove-layer-shortcut/-/pipelines?ref=main)
 [![Documentation](https://readthedocs.org/projects/remove-layer-shortcut/badge/?version=latest)](https://remove-layer-shortcut.readthedocs.io/)
-[![plugins.qgis.org](https://img.shields.io/badge/plugins.qgis.org-1.3-589632?logo=qgis&logoColor=white)](https://plugins.qgis.org/plugins/remove_layer_shortcut/)
+[![plugins.qgis.org](https://img.shields.io/badge/plugins.qgis.org-1.4.0-589632?logo=qgis&logoColor=white)](https://plugins.qgis.org/plugins/remove_layer_shortcut/)
 [![QGIS 3.34 → 4.99](https://img.shields.io/badge/QGIS-3.34_%E2%86%92_4.99_(Qt5_%7C_Qt6)-589632?logo=qgis&logoColor=white)](https://qgis.org)
 [![License: GPL v3+](https://img.shields.io/badge/license-GPL_v3%2B-blue)](LICENSE)
 [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
@@ -24,13 +24,14 @@ do so (hold <kbd>Shift</kbd> to skip it).
 
 ## Repositories
 
-The main repository is on GitLab Huma-Num:
-<https://gitlab.huma-num.fr/sthery/remove-layer-shortcut>, where issues and
-merge requests are welcome.
+The code is developed on GitLab Huma-Num:
+<https://gitlab.huma-num.fr/sthery/remove-layer-shortcut>, where merge requests are
+welcome.
 
-<https://github.com/sylsta/remove-layer-shortcut> is a read-only mirror, updated
-by the GitLab CI: it publishes the plugin on plugins.qgis.org. Do not push or
-open pull requests there.
+<https://github.com/sylsta/remove-layer-shortcut> is a mirror, updated by the
+GitLab CI: it publishes the plugin on plugins.qgis.org, and its
+[issue tracker](https://github.com/sylsta/remove-layer-shortcut/issues) is where bugs are
+reported and features requested. Do not push or open pull requests there.
 
 ## Development
 

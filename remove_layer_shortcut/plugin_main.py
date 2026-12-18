@@ -37,10 +37,24 @@ The plugin listens to the project and to its layer tree:
 * a layer added to the project gets an indicator
   (:class:`~remove_layer_shortcut.gui.layer_tree_indicator.RemoveLayerShortcutIndicator`),
   attached to its node of the layers panel;
-* a layer node added to the tree later (the layer was added without node, or
-  the node was moved, which QGIS does by removing and re-inserting it) gets
-  the indicator of its layer back;
-* a layer node about to leave the tree loses its indicator;
+* every group of the tree carries the single group indicator
+  (:class:`~remove_layer_shortcut.gui.layer_tree_indicator.RemoveGroupShortcutIndicator`);
+* a node added to the tree later (the layer was added without node, a group
+  was created, or a node was moved, which QGIS does by removing it and
+  inserting a copy) gets its indicator back;
+* a node about to leave the tree loses its indicator: QgsLayerTreeView never
+  forgets the indicators of a deleted node by itself (its table is keyed by
+  node address), so the plugin detaches them before the node is deleted.
+
+The layer tree signals every node, at any depth, one by one: when a group
+is inserted with its content (a group moved by drag and drop), QGIS
+detaches the children of the group, inserts the group, then re-inserts the
+children (``QgsLayerTreeNode::insertChildrenPrivate()``, "abandonChildren");
+when a group is removed, its children are removed first, deepest first
+(``QgsLayerTreeNode::removeChildrenPrivate()``). Checked in the
+release-3_34 and release-4_2 sources. The root relays the signals of every
+group: listening to the root is enough, and each signal concerns the given
+nodes only;
 * a layer about to be removed from the project loses its indicator, which is
   then deleted.
 """
@@ -49,7 +63,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from qgis.core import QgsLayerTreeNode, QgsMapLayer, QgsProject, QgsSettings
+from qgis.core import (
+    QgsLayerTreeGroup,
+    QgsLayerTreeLayer,
+    QgsLayerTreeNode,
+    QgsMapLayer,
+    QgsProject,
+    QgsSettings,
+)
 from qgis.gui import QgisInterface
 from qgis.PyQt.QtCore import (
     QCoreApplication,
@@ -60,7 +81,10 @@ from qgis.PyQt.QtCore import (
 )
 
 from remove_layer_shortcut.__about__ import DIR_PLUGIN_ROOT, __title__, __version__
-from remove_layer_shortcut.gui.layer_tree_indicator import RemoveLayerShortcutIndicator
+from remove_layer_shortcut.gui.layer_tree_indicator import (
+    RemoveGroupShortcutIndicator,
+    RemoveLayerShortcutIndicator,
+)
 
 # Folder of the translations of the plugin: <name>_<language>.ts sources and
 # the <name>_<language>.qm files compiled from them with lrelease. The name
@@ -89,6 +113,10 @@ class RemoveLayerShortcutPlugin(QObject):
         self.iface = iface
         # Indicators of the layers of the project, by layer id.
         self.indicators: dict[str, RemoveLayerShortcutIndicator] = {}
+        # The group indicator is shared by every group; it is created by
+        # initGui (after the translator, so that its tooltip is translated)
+        # and deleted by unload.
+        self.group_indicator: RemoveGroupShortcutIndicator | None = None
         # Translator of the plugin's own strings; None while the plugin has
         # no translation for the language of QGIS.
         self.translator: QTranslator | None = None
@@ -156,8 +184,12 @@ class RemoveLayerShortcutPlugin(QObject):
 
         # Layers already in the project (plugin enabled while a project is
         # open, or QGIS started with a project) get their indicator now.
+        self.group_indicator = RemoveGroupShortcutIndicator()
+
         for layer in project.mapLayers().values():
             self.map_layer_added(layer)
+        for node in self._all_nodes(root):
+            self._attach_indicator(node)
 
     def unload(self) -> None:
         """Stop the plugin: disconnect the signals, remove every indicator."""
@@ -169,8 +201,13 @@ class RemoveLayerShortcutPlugin(QObject):
         root.addedChildren.disconnect(self.layer_tree_layer_added)
         root.willRemoveChildren.disconnect(self.layer_tree_layer_will_be_removed)
 
+        for node in self._all_nodes(root):
+            self._detach_indicator(node)
         for layer_id in list(self.indicators):
             self.map_layer_will_be_removed(layer_id)
+        if self.group_indicator is not None:
+            self.group_indicator.deleteLater()
+            self.group_indicator = None
 
         # Uninstall the plugin's translator, so that a disabled (or reloaded)
         # plugin leaves no translator behind in QGIS.
@@ -218,6 +255,53 @@ class RemoveLayerShortcutPlugin(QObject):
         # be the very object whose click signal is being handled right now.
         indicator.deleteLater()
 
+    @staticmethod
+    def _all_nodes(group: QgsLayerTreeGroup) -> list[QgsLayerTreeNode]:
+        """List every node below ``group``, at any depth, parents first.
+
+        Used when the plugin starts and stops, to reach the nodes that were
+        already in the tree (afterwards, the layer tree signals each node).
+        """
+        nodes: list[QgsLayerTreeNode] = []
+        for child in group.children():
+            nodes.append(child)
+            if isinstance(child, QgsLayerTreeGroup):
+                nodes.extend(RemoveLayerShortcutPlugin._all_nodes(child))
+        return nodes
+
+    def _attach_indicator(self, node: QgsLayerTreeNode) -> None:
+        """Attach the plugin's indicator to one node of the tree.
+
+        A layer node gets the indicator of its layer, if the layer has one
+        (a layer node may briefly exist before its layer is added to the
+        project: :meth:`map_layer_added` attaches it then). A group node gets
+        the shared group indicator. QgsLayerTreeView.addIndicator() ignores
+        an indicator already attached to the node.
+        """
+        view = self.iface.layerTreeView()
+        if isinstance(node, QgsLayerTreeLayer):
+            indicator = self.indicators.get(node.layerId())
+            if indicator is not None:
+                view.addIndicator(node, indicator)
+        elif isinstance(node, QgsLayerTreeGroup) and self.group_indicator is not None:
+            view.addIndicator(node, self.group_indicator)
+
+    def _detach_indicator(self, node: QgsLayerTreeNode) -> None:
+        """Detach the plugin's indicator from one node of the tree.
+
+        Called before the node is deleted, so that the layers panel keeps
+        no indicator registered for a node that no longer exists.
+        QgsLayerTreeView.removeIndicator() ignores an indicator that is not
+        attached to the node.
+        """
+        view = self.iface.layerTreeView()
+        if isinstance(node, QgsLayerTreeLayer):
+            indicator = self.indicators.get(node.layerId())
+            if indicator is not None:
+                view.removeIndicator(node, indicator)
+        elif isinstance(node, QgsLayerTreeGroup) and self.group_indicator is not None:
+            view.removeIndicator(node, self.group_indicator)
+
     @pyqtSlot(QgsLayerTreeNode, int, int)
     def layer_tree_layer_added(
         self,
@@ -225,22 +309,14 @@ class RemoveLayerShortcutPlugin(QObject):
         indexFrom: int,  # noqa: N803 - name of the Qt signal argument
         indexTo: int,  # noqa: N803 - name of the Qt signal argument
     ) -> None:
-        """Receive layer tree layers added and attach indicator to them if indicator exists."""
+        """Attach the indicators of the nodes added to the tree.
 
-        layer_tree_nodes = layer_tree.children()[indexFrom : indexTo + 1]
-
-        for layer_tree_node in layer_tree_nodes:
-            try:
-                layer_id = layer_tree_node.layerId()
-            except AttributeError:  # Not a layer node
-                continue
-
-            try:
-                indicator = self.indicators[layer_id]
-            except KeyError:  # No indicator for this layer
-                continue
-
-            self.iface.layerTreeView().addIndicator(layer_tree_node, indicator)
+        The root relays the ``addedChildren`` signal of every group of the
+        tree, whatever its depth: ``layer_tree`` is the group that received
+        the new children, ``indexFrom`` and ``indexTo`` their positions.
+        """
+        for layer_tree_node in layer_tree.children()[indexFrom : indexTo + 1]:
+            self._attach_indicator(layer_tree_node)
 
     @pyqtSlot(QgsLayerTreeNode, int, int)
     def layer_tree_layer_will_be_removed(
@@ -249,18 +325,10 @@ class RemoveLayerShortcutPlugin(QObject):
         indexFrom: int,  # noqa: N803 - name of the Qt signal argument
         indexTo: int,  # noqa: N803 - name of the Qt signal argument
     ) -> None:
-        """Detach the indicators of layer tree layers about to be removed."""
-        layer_tree_nodes = layer_tree.children()[indexFrom : indexTo + 1]
+        """Detach the indicators of the nodes about to leave the tree.
 
-        for layer_tree_node in layer_tree_nodes:
-            try:
-                layer_id = layer_tree_node.layerId()
-            except AttributeError:  # Not a layer node
-                continue
-
-            try:
-                indicator = self.indicators[layer_id]
-            except KeyError:  # No indicator for this layer
-                continue
-
-            self.iface.layerTreeView().removeIndicator(layer_tree_node, indicator)
+        Same relay as :meth:`layer_tree_layer_added`; the children of a
+        removed group are signalled (and detached) before the group itself.
+        """
+        for layer_tree_node in layer_tree.children()[indexFrom : indexTo + 1]:
+            self._detach_indicator(layer_tree_node)

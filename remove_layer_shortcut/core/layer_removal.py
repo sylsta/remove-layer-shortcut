@@ -32,21 +32,28 @@ it could silently destroy unsaved edits.
 The native command is ``QgisApp::removeLayer()`` in ``src/app/qgisapp.cpp``.
 Its logic was read in the QGIS sources of the branches ``release-3_34``,
 ``release-3_44``, ``release-4_2`` and ``master`` (December 2026): it is the
-same in all of them, only the code formatting changes. In that order, it:
+same in all of them (release-3_40 and release-4_0 too), only the code
+formatting changes. It removes the selected nodes of the layers panel,
+layers and groups alike; the safeguards apply to every layer under those
+nodes, nested groups included, each layer once. In that order, it:
 
 1. refuses to remove a layer that is not flagged ``QgsMapLayer.Removable``
    (a "required" layer, see Project Properties > Data Sources), with a
-   "Required Layers" warning;
-2. for a layer in edit mode, calls ``QgisApp::toggleEditing(layer, true)``:
+   "Required Layers" warning listing every such layer: one required layer
+   keeps a whole group;
+2. for each layer in edit mode, calls ``QgisApp::toggleEditing(layer, true)``:
    when the layer (or its transaction group) holds unsaved changes, the user
    is asked "Save", "Discard" or "Cancel"; "Cancel" (or a failed commit or
    rollback) stops the removal. Without changes, edit mode is simply left;
 3. refuses to remove a layer used by a task of the task manager, with an
-   "Active Tasks" warning;
-4. asks "Remove N legend entries?" (OK / Cancel) when the
-   ``qgis/askToDeleteLayers`` setting is true (its default), unless the
-   Shift key is held down;
-5. removes the layer tree node, which makes the project remove the layer.
+   "Active Tasks" warning listing the tasks;
+4. asks "Remove N legend entries?" (OK / Cancel, N = number of removed
+   nodes) when the ``qgis/askToDeleteLayers`` setting is true (its
+   default), unless the Shift key is held down or the only removed node is
+   an empty group; the hidden layers among the direct children of the
+   removed nodes are named in the question;
+5. removes the group layer of each removed group, then the nodes; the
+   project then removes the layers left without any node in the tree.
 
 Up to QGIS 4.2, step 2 only handles vector layers; QGIS master extends it to
 every editable layer (mesh and point cloud layers, through the same
@@ -61,14 +68,17 @@ for word, as the native command.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Optional, cast
 
 from qgis.core import (
     Qgis,
     QgsApplication,
     QgsCoordinateTransform,
+    QgsLayerTree,
     QgsLayerTreeGroup,
     QgsLayerTreeLayer,
+    QgsLayerTreeNode,
     QgsMapLayer,
     QgsMeshLayer,
     QgsProject,
@@ -77,6 +87,7 @@ from qgis.core import (
     QgsVectorLayer,
 )
 from qgis.gui import QgisInterface
+from qgis.PyQt import sip
 from qgis.PyQt.QtCore import QCoreApplication, QModelIndex, Qt
 from qgis.PyQt.QtWidgets import QApplication, QMessageBox, QWidget
 from qgis.utils import iface
@@ -100,6 +111,10 @@ QGIS_APP_CONTEXT = "QgisApp"
 # removing (Settings > Options > General > "Prompt for confirmation when a
 # layer is to be removed"). QGIS defaults it to true.
 ASK_TO_DELETE_LAYERS_KEY = "qgis/askToDeleteLayers"
+
+# QgisApp::removeLayer() lists at most this number of hidden layers in its
+# confirmation, followed by "(N more hidden layer(s))".
+MAX_LISTED_HIDDEN_LAYERS = 10
 
 # Shortcuts to the scoped enums. The scoped names (QMessageBox.StandardButton.Ok,
 # Qt.KeyboardModifier.ShiftModifier...) work with PyQt5 (QGIS 3) and are the
@@ -168,19 +183,29 @@ class _WaitCursor:
 # ---------------------------------------------------------------------------
 
 
-def check_layer_is_removable(
-    layer: QgsMapLayer, parent: Optional[QWidget] = None
+def check_layers_are_removable(
+    layers: Sequence[QgsMapLayer], parent: Optional[QWidget] = None
 ) -> bool:
-    """Refuse a layer that the project marks as required.
+    """Refuse the removal when one of ``layers`` is required by the project.
 
     Same test and same warning as QgisApp::removeLayer(): a layer without the
     ``QgsMapLayer.Removable`` flag (set off by the "Required" check box of
-    Project Properties > Data Sources) cannot be removed.
+    Project Properties > Data Sources) cannot be removed. When a group is
+    removed, every layer of the group (nested groups included) is checked,
+    and a single required layer refuses the whole removal: QGIS lists all
+    the required layers, one name per line, in one warning.
 
-    :return: True when the layer may be removed, False when it was refused
-        (the user has been warned).
+    :param layers: the layers about to be removed, in the order of the tree.
+    :param parent: parent widget of the warning.
+    :return: True when every layer may be removed, False when the removal was
+        refused (the user has been warned).
     """
-    if layer.flags() & QgsMapLayer.LayerFlag.Removable:
+    required_names = [
+        layer.name()
+        for layer in layers
+        if not layer.flags() & QgsMapLayer.LayerFlag.Removable
+    ]
+    if not required_names:
         return True
 
     QMessageBox.warning(
@@ -189,9 +214,22 @@ def check_layer_is_removable(
         tr_qgis(
             "The following layers are marked as required by the project:\n\n%1\n\n"
             "Please deselect them (or unmark as required) and retry."
-        ).replace("%1", layer.name()),
+        ).replace("%1", "\n".join(required_names)),
     )
     return False
+
+
+def check_layer_is_removable(
+    layer: QgsMapLayer, parent: Optional[QWidget] = None
+) -> bool:
+    """Refuse a single layer that the project marks as required.
+
+    Shortcut for :func:`check_layers_are_removable` with one layer.
+
+    :return: True when the layer may be removed, False when it was refused
+        (the user has been warned).
+    """
+    return check_layers_are_removable([layer], parent)
 
 
 # ---------------------------------------------------------------------------
@@ -507,32 +545,51 @@ def stop_editing_before_removal(
 # ---------------------------------------------------------------------------
 
 
-def check_no_active_task(layer: QgsMapLayer, parent: Optional[QWidget] = None) -> bool:
-    """Refuse a layer used by a task of the QGIS task manager.
+def check_no_active_tasks(
+    layers: Sequence[QgsMapLayer], parent: Optional[QWidget] = None
+) -> bool:
+    """Refuse the removal when a task of the QGIS task manager uses a layer.
 
     Same test and same warning as QgisApp::removeLayer(): removing a layer
     while a background task (an export, a processing algorithm...) reads it
-    could crash QGIS or corrupt the result.
+    could crash QGIS or corrupt the result. The tasks of every layer are
+    gathered in a single warning, one " • description" line per task, in the
+    order of the layers.
 
-    :return: True when no task depends on the layer, False otherwise (the
+    :param layers: the layers about to be removed, in the order of the tree.
+    :param parent: parent widget of the warning.
+    :return: True when no task depends on any layer, False otherwise (the
         user has been warned).
     """
-    tasks = QgsApplication.taskManager().tasksDependentOnLayer(layer)
-    if not tasks:
+    task_manager = QgsApplication.taskManager()
+    descriptions = [
+        tr_qgis(" • %1").replace("%1", task.description())
+        for layer in layers
+        for task in task_manager.tasksDependentOnLayer(layer)
+    ]
+    if not descriptions:
         return True
 
-    descriptions = "\n".join(
-        tr_qgis(" • %1").replace("%1", task.description()) for task in tasks
-    )
     QMessageBox.warning(
         parent,
         tr_qgis("Active Tasks"),
         tr_qgis(
             "The following tasks are currently running which depend on this layer:\n\n%1\n\n"
             "Please cancel these tasks and retry."
-        ).replace("%1", descriptions),
+        ).replace("%1", "\n".join(descriptions)),
     )
     return False
+
+
+def check_no_active_task(layer: QgsMapLayer, parent: Optional[QWidget] = None) -> bool:
+    """Refuse a single layer used by a task of the QGIS task manager.
+
+    Shortcut for :func:`check_no_active_tasks` with one layer.
+
+    :return: True when no task depends on the layer, False otherwise (the
+        user has been warned).
+    """
+    return check_no_active_tasks([layer], parent)
 
 
 # ---------------------------------------------------------------------------
@@ -551,15 +608,55 @@ def is_shift_held() -> bool:
     return bool(modifiers & Qt.KeyboardModifier.ShiftModifier)
 
 
-def confirm_removal(entry_count: int = 1, parent: Optional[QWidget] = None) -> bool:
+def hidden_layer_names(nodes: Sequence[QgsLayerTreeNode]) -> list[str]:
+    """Names of the hidden layers that the confirmation must announce.
+
+    Port of the ``harvest`` lambda of QgisApp::removeLayer(): for each removed
+    node, the layer nodes that are its **direct** children and whose layer is
+    flagged ``QgsMapLayer.Private`` (a layer hidden from the layers panel by
+    a plugin or a script). QGIS does not look deeper than the direct
+    children, so neither does this function: a hidden layer of a nested
+    group is removed without being announced, exactly as with the native
+    command. A layer node has no child, so a removed layer gives no name.
+
+    :param nodes: the nodes about to be removed.
+    :return: the layer names, in the order of the tree (duplicates kept, as
+        QGIS does).
+    """
+    names: list[str] = []
+    for node in nodes:
+        for child in node.children():
+            if not QgsLayerTree.isLayer(child):
+                continue
+            layer = cast(QgsLayerTreeLayer, child).layer()
+            if layer is not None and layer.flags() & QgsMapLayer.LayerFlag.Private:
+                names.append(layer.name())
+    return names
+
+
+def confirm_removal(
+    entry_count: int = 1,
+    parent: Optional[QWidget] = None,
+    hidden_names: Optional[Sequence[str]] = None,
+) -> bool:
     """Ask "Remove N legend entries?" when QGIS is set to ask.
 
-    Same rule as QgisApp::removeLayer(): the question is asked when the
-    ``qgis/askToDeleteLayers`` setting is true (default: true) and Shift is
-    not held down. The native command also lists the hidden (private) layers
-    of the removed groups; the indicator only removes one layer node, which
-    has no child, so that list is always empty here.
+    Same rule and same text as QgisApp::removeLayer(): the question is asked
+    when the ``qgis/askToDeleteLayers`` setting is true (default: true) and
+    Shift is not held down. ``N`` counts the removed tree nodes, not the
+    layers: removing one group of ten layers asks "Remove 1 legend entries?"
+    (translated with the plural forms of QGIS), as the native command does.
 
+    When hidden layers are removed with a group, QGIS appends their names to
+    the question, at most ten of them followed by "(N more hidden layer(s))".
+    QGIS appends that text without any separator after the question mark:
+    the same concatenation is kept here, so that the dialog is word for word
+    the native one.
+
+    :param entry_count: number of removed tree nodes.
+    :param parent: parent widget of the question.
+    :param hidden_names: names of the hidden layers removed with the nodes
+        (see :func:`hidden_layer_names`).
     :return: True when the removal may go on, False when the user chose
         Cancel.
     """
@@ -570,6 +667,22 @@ def confirm_removal(entry_count: int = 1, parent: Optional[QWidget] = None) -> b
     message = tr_qgis(
         "Remove %n legend entries?", "number of legend items to remove", entry_count
     )
+    names = list(hidden_names or [])
+    if names:
+        if len(names) > MAX_LISTED_HIDDEN_LAYERS:
+            not_listed = len(names) - MAX_LISTED_HIDDEN_LAYERS
+            names = names[:MAX_LISTED_HIDDEN_LAYERS]
+            names.append(
+                tr_qgis(
+                    "(%n more hidden layer(s))",
+                    "number of hidden layers not shown",
+                    not_listed,
+                )
+            )
+        message += tr_qgis("The following hidden layers will be removed:\n%1").replace(
+            "%1", "\n".join(names)
+        )
+
     answer = QMessageBox.warning(
         parent,
         tr_qgis("Remove layers and groups"),
@@ -585,6 +698,212 @@ def confirm_removal(entry_count: int = 1, parent: Optional[QWidget] = None) -> b
 # ---------------------------------------------------------------------------
 
 
+def collect_layers(nodes: Sequence[QgsLayerTreeNode]) -> list[QgsMapLayer]:
+    """Every map layer under ``nodes``, nested groups included, without duplicate.
+
+    QgisApp::removeLayer() collects them with
+    QgsLayerTreeUtils::collectMapLayersRecursive(), which fills a QSet: each
+    layer comes once, even when it has several nodes under the removed
+    groups, but in no particular order. This function returns the same set
+    of layers in the order of the tree (depth first, top to bottom), so that
+    the safeguard dialogs come in a predictable order, the one the user sees
+    in the layers panel. Layer nodes whose layer is missing (invalid project
+    entry) are skipped, as in QGIS.
+
+    :param nodes: the nodes about to be removed (layer or group nodes).
+    :return: the layers, compared by id (several Python wrappers can exist
+        for the same C++ layer).
+    """
+    layers: list[QgsMapLayer] = []
+    seen_ids: set[str] = set()
+
+    def visit(node: QgsLayerTreeNode) -> None:
+        if QgsLayerTree.isLayer(node):
+            layer = cast(QgsLayerTreeLayer, node).layer()
+            if layer is not None and layer.id() not in seen_ids:
+                seen_ids.add(layer.id())
+                layers.append(layer)
+        elif QgsLayerTree.isGroup(node):
+            for child in node.children():
+                visit(child)
+
+    for node in nodes:
+        visit(node)
+    return layers
+
+
+def _collect_layer_ids(nodes: Sequence[QgsLayerTreeNode]) -> list[str]:
+    """Ids of every layer node under ``nodes``, as the registry bridge collects them.
+
+    Port of ``_collectLayerIdsInGroup()`` of QgsLayerTreeRegistryBridge: the
+    ids are read from the layer nodes, even when their layer is missing.
+    """
+    ids: list[str] = []
+    for node in nodes:
+        if QgsLayerTree.isLayer(node):
+            ids.append(cast(QgsLayerTreeLayer, node).layerId())
+        elif QgsLayerTree.isGroup(node):
+            ids.extend(_collect_layer_ids(node.children()))
+    return ids
+
+
+def _is_in_project_tree(node: QgsLayerTreeNode) -> bool:
+    """Tell whether ``node`` is still alive and attached to the project tree.
+
+    The safeguard dialogs give control back to the event loop: meanwhile
+    another plugin, a script or an undo may have deleted the node, or taken
+    it out of the tree. A deleted node must not be touched at all (its C++
+    object is gone), hence the ``sip.isdeleted()`` test before anything
+    else; a living node is attached when its chain of parents leads to the
+    root of the project tree.
+    """
+    if sip.isdeleted(node):
+        return False
+    root = QgsProject.instance().layerTreeRoot()
+    root_address = sip.unwrapinstance(root)
+    current: Optional[QgsLayerTreeNode] = node
+    while current is not None:
+        if sip.unwrapinstance(current) == root_address:
+            return True
+        current = current.parent()
+    return False
+
+
+def _remove_nodes(nodes: Sequence[QgsLayerTreeNode]) -> None:
+    """Take ``nodes`` out of the tree and remove the layers left without node.
+
+    Last step of QgisApp::removeLayer():
+
+    * a group that has a group layer (a QgsGroupLayer, "Group > Set group
+      layer" in QGIS, rendered as one layer) has that layer removed from
+      the project first: it has no node of its own in the tree, so nothing
+      else would remove it;
+    * each node is removed from its parent group.
+
+    QGIS then relies on its layer tree registry bridge: once the nodes are
+    gone, the bridge removes from the project the layers that have **no
+    node left anywhere in the tree**. A layer that also has a node outside
+    the removed nodes (the same layer added twice, in two groups) stays in
+    the project, as with the native command. The bridge does that later,
+    through a queued call; this function removes the same set of layers
+    right away, so that the result is known when the click returns (the
+    queued call of the bridge then finds nothing left to remove: removing
+    an unknown id does nothing).
+    """
+    project = QgsProject.instance()
+    root = project.layerTreeRoot()
+    layer_ids = _collect_layer_ids(nodes)
+
+    for node in nodes:
+        if isinstance(node, QgsLayerTreeGroup):
+            group_layer = node.groupLayer()
+            if group_layer is not None:
+                project.removeMapLayer(group_layer.id())
+        parent_group = node.parent()
+        if isinstance(parent_group, QgsLayerTreeGroup):
+            parent_group.removeChildNode(node)
+
+    orphan_ids: list[str] = []
+    for layer_id in layer_ids:
+        if layer_id in orphan_ids or root.findLayer(layer_id) is not None:
+            continue
+        if project.mapLayer(layer_id) is not None:
+            orphan_ids.append(layer_id)
+    if orphan_ids:
+        project.removeMapLayers(orphan_ids)
+
+
+def remove_nodes_with_safeguards(nodes: Sequence[QgsLayerTreeNode]) -> bool:
+    """Remove layer tree nodes (layers or groups) the way QGIS' "Remove Layer" does.
+
+    Port of QgisApp::removeLayer() for a given list of nodes instead of the
+    selection of the layers panel. The nodes must not contain each other
+    (QGIS calls ``selectedNodes(skipInternal=true)`` for that). The steps
+    and their order are those of QGIS:
+
+    1. the layers under the nodes are collected (nested groups included,
+       each layer once, see :func:`collect_layers`);
+    2. a required layer among them refuses the whole removal;
+    3. each layer in edit mode is taken out of edit mode, asking to save or
+       discard its changes; Cancel (or a failed save / discard) stops the
+       removal. As in QGIS, the layers already handled stay as the user
+       chose (saved or discarded): only the removal is cancelled;
+    4. a task running on one of the layers refuses the whole removal;
+    5. the "Remove N legend entries?" confirmation is asked (N = number of
+       nodes), unless QGIS is set not to ask, Shift is held down, or the
+       only node is an empty group (QGIS never asks for that);
+    6. the nodes are removed, then the layers left without node.
+
+    :param nodes: the nodes to remove.
+    :return: True when the nodes were removed, False when they were kept.
+    """
+    nodes = [node for node in nodes if _is_in_project_tree(node)]
+    if not nodes:
+        return False
+
+    parent = _parent_widget()
+    layers = collect_layers(nodes)
+
+    if not check_layers_are_removable(layers, parent):
+        return False
+    for layer in layers:
+        if not stop_editing_before_removal(layer, parent):
+            return False
+    if not check_no_active_tasks(layers, parent):
+        return False
+
+    # "Don't show prompt to remove a empty group." (qgisapp.cpp): a single
+    # group without any child is removed without question.
+    only_an_empty_group = (
+        len(nodes) == 1
+        and isinstance(nodes[0], QgsLayerTreeGroup)
+        and not nodes[0].children()
+    )
+    if not only_an_empty_group and not confirm_removal(
+        len(nodes), parent, hidden_layer_names(nodes)
+    ):
+        return False
+
+    # The dialogs above give control back to the event loop: a node may have
+    # been removed meanwhile (by another plugin, a script...). Only the nodes
+    # still in the tree are removed.
+    nodes = [node for node in nodes if _is_in_project_tree(node)]
+    if not nodes:
+        return False
+
+    _remove_nodes(nodes)
+
+    try:
+        iface.statusBarIface().showMessage(
+            tr_qgis(
+                "%n legend entries removed.",
+                "number of removed legend entries",
+                len(nodes),
+            )
+        )
+        iface.mapCanvas().refresh()
+    except Exception:  # noqa: BLE001 - informative only
+        pass
+
+    return True
+
+
+def node_at_index(index: Optional[QModelIndex]) -> Optional[QgsLayerTreeNode]:
+    """Return the layer tree node of a row of the layers panel, if any.
+
+    ``index`` is the one sent by ``QgsLayerTreeViewIndicator.clicked``: an
+    index of the view (QGIS 4 puts a proxy model between the view and the
+    layer tree model), which ``QgsLayerTreeView.index2node()`` maps back to
+    the node in every supported version.
+    """
+    if index is None or not index.isValid():
+        return None
+    try:
+        return iface.layerTreeView().index2node(index)
+    except Exception:  # noqa: BLE001 - no usable view
+        return None
+
+
 def _layer_tree_node(
     layer_id: str, index: Optional[QModelIndex]
 ) -> Optional[QgsLayerTreeLayer]:
@@ -595,13 +914,9 @@ def _layer_tree_node(
     point to this layer, the first node of the layer in the project tree is
     used.
     """
-    if index is not None and index.isValid():
-        try:
-            node = iface.layerTreeView().index2node(index)
-        except Exception:  # noqa: BLE001 - no usable view: search the tree
-            node = None
-        if isinstance(node, QgsLayerTreeLayer) and node.layerId() == layer_id:
-            return node
+    node = node_at_index(index)
+    if isinstance(node, QgsLayerTreeLayer) and node.layerId() == layer_id:
+        return node
     return QgsProject.instance().layerTreeRoot().findLayer(layer_id)
 
 
@@ -610,13 +925,14 @@ def remove_layer_with_safeguards(
 ) -> bool:
     """Remove a layer the way the native "Remove Layer" command does.
 
-    The safeguards run in the order of QgisApp::removeLayer(): required
-    layer, edit mode, running tasks, confirmation. The first one that
-    refuses stops everything and the layer stays in the project, untouched.
+    The node of the layer (the clicked row, or else its first node in the
+    tree) goes through :func:`remove_nodes_with_safeguards`. As in QGIS, only
+    that node is removed: when the same layer has another node elsewhere in
+    the tree, the layer stays in the project, shown by its other node.
 
     :param layer_id: id of the layer to remove.
     :param index: index of the clicked row in the layer tree view, if known.
-    :return: True when the layer was removed, False otherwise.
+    :return: True when the layer node was removed, False otherwise.
     """
     project = QgsProject.instance()
     layer = project.mapLayer(layer_id)
@@ -624,41 +940,39 @@ def remove_layer_with_safeguards(
         # Already gone (removed by something else meanwhile): nothing to do.
         return False
 
-    parent = _parent_widget()
+    node = _layer_tree_node(layer_id, index)
+    if node is not None:
+        return remove_nodes_with_safeguards([node])
 
-    if not check_layer_is_removable(layer, parent):
+    # A layer of the project without any node (unusual: added with
+    # addMapLayer(layer, False) and never put in the tree). There is no node
+    # to remove: the same safeguards run, then the layer itself is removed.
+    parent = _parent_widget()
+    if not check_layers_are_removable([layer], parent):
         return False
     if not stop_editing_before_removal(layer, parent):
         return False
-    if not check_no_active_task(layer, parent):
+    if not check_no_active_tasks([layer], parent):
         return False
     if not confirm_removal(1, parent):
         return False
-
-    # The dialogs above give control back to the event loop: the layer may
-    # have been removed meanwhile (by another plugin, a script...).
     if project.mapLayer(layer_id) is None:
         return False
-
-    # Like QGIS, remove the node from its group: the project's layer tree
-    # registry bridge then removes the layer itself, since no node uses it
-    # any more. A layer without node (unusual) is removed from the project
-    # directly.
-    node = _layer_tree_node(layer_id, index)
-    parent_group = node.parent() if node is not None else None
-    if isinstance(parent_group, QgsLayerTreeGroup):
-        parent_group.removeChildNode(node)
-    if project.mapLayer(layer_id) is not None:
-        # The bridge did not remove it (disabled, or the layer was also
-        # elsewhere in the tree): remove it explicitly, the user asked for it.
-        project.removeMapLayer(layer_id)
-
-    try:
-        iface.statusBarIface().showMessage(
-            tr_qgis("%n legend entries removed.", "number of removed legend entries", 1)
-        )
-        iface.mapCanvas().refresh()
-    except Exception:  # noqa: BLE001 - informative only
-        pass
-
+    project.removeMapLayer(layer_id)
     return True
+
+
+def remove_group_with_safeguards(index: Optional[QModelIndex]) -> bool:
+    """Remove the group of a clicked row, the way "Remove Layer" does in QGIS.
+
+    Called by the group indicator: the group is found from the index of the
+    clicked row, then goes through :func:`remove_nodes_with_safeguards`
+    with every layer of the group (nested groups included).
+
+    :param index: index of the clicked row in the layer tree view.
+    :return: True when the group was removed, False otherwise.
+    """
+    node = node_at_index(index)
+    if not isinstance(node, QgsLayerTreeGroup):
+        return False
+    return remove_nodes_with_safeguards([node])

@@ -30,9 +30,19 @@ See : https://plugins.qgis.org/plugins/attributeshortcut/
 
 A QgsLayerTreeViewIndicator is the small clickable icon that QGIS draws on
 the right of a row of the layers panel (QGIS uses them itself for embedded
-layers, filters, edit mode...). This plugin attaches one indicator per layer;
-a click on it removes the layer through the same safeguards as the native
-"Remove Layer" command (see :mod:`remove_layer_shortcut.core.layer_removal`).
+layers, filters, edit mode...). This plugin attaches:
+
+* one indicator per layer, which removes that layer;
+* one indicator shared by every group, which removes the group of the
+  clicked row with all its layers and sub-groups.
+
+A click on either goes through the same safeguards as the native "Remove
+Layer" command (see :mod:`remove_layer_shortcut.core.layer_removal`).
+
+QGIS draws indicators and handles their clicks for any node of the tree,
+groups included (QgsLayerTreeViewItemDelegate looks the indicators up by
+node, whatever its type; QGIS itself puts its "embedded" indicator on groups
+embedded from another project): no special support is needed for groups.
 """
 
 from __future__ import annotations
@@ -43,7 +53,10 @@ from qgis.core import QgsApplication
 from qgis.gui import QgsLayerTreeViewIndicator
 from qgis.PyQt.QtCore import QCoreApplication, QModelIndex
 
-from remove_layer_shortcut.core.layer_removal import remove_layer_with_safeguards
+from remove_layer_shortcut.core.layer_removal import (
+    remove_group_with_safeguards,
+    remove_layer_with_safeguards,
+)
 
 # The icon of the native "Remove Layer" action, taken from the active QGIS
 # theme, so that the button looks exactly like the toolbar button of QGIS.
@@ -73,6 +86,17 @@ def remove_layer_tooltip() -> str:
     (QGIS 3) and pylupdate6 (QGIS 4) can extract them.
     """
     return QCoreApplication.translate("RemoveLayerShortcut", "Remove layer")
+
+
+def remove_group_tooltip() -> str:
+    """Return the tooltip of the group indicator, in the language of QGIS.
+
+    Same rules as :func:`remove_layer_tooltip`: a string of the plugin, in
+    the "RemoveLayerShortcut" context, looked up when the indicator is
+    created (after the plugin's translator is installed), with literal
+    arguments so that pylupdate5 and pylupdate6 extract it.
+    """
+    return QCoreApplication.translate("RemoveLayerShortcut", "Remove group")
 
 
 class RemoveLayerShortcutIndicator(QgsLayerTreeViewIndicator):
@@ -109,3 +133,38 @@ class RemoveLayerShortcutIndicator(QgsLayerTreeViewIndicator):
         :return: True when the layer was removed, False when it was kept.
         """
         return remove_layer_with_safeguards(self.layer_id, index)
+
+
+class RemoveGroupShortcutIndicator(QgsLayerTreeViewIndicator):
+    """Indicator showing the "remove group" button next to every group.
+
+    Unlike the layer indicator, a single instance is shared by all the
+    groups of the tree: QgsLayerTreeView.addIndicator() accepts the same
+    indicator on several nodes, and ``clicked(QModelIndex)`` gives the row
+    that was clicked, from which the group is found. The plugin thus keeps
+    no table of groups (a group has no stable id, unlike a layer), and a
+    group never holds a reference to an indicator that could outlive it.
+    """
+
+    def __init__(self) -> None:
+        """Build the shared group indicator."""
+        super().__init__()
+        self.setIcon(REMOVE_LAYER_ICON)
+        self.setToolTip(remove_group_tooltip())
+        self.clicked.connect(self.remove_group)
+
+    def remove_group(self, index: Optional[QModelIndex] = None) -> bool:
+        """Remove the clicked group, with the safeguards of the native command.
+
+        Connected to ``QgsLayerTreeViewIndicator.clicked(QModelIndex)``.
+        Every layer of the group, nested groups included, goes through the
+        safeguards of QGIS' "Remove Layer" command: one required layer, one
+        Cancel on unsaved edits or one running task keeps the whole group
+        (see core/layer_removal.py).
+
+        :param index: index of the clicked row of the layers panel. Without
+            a valid index, nothing can tell which group was clicked, and
+            nothing is removed.
+        :return: True when the group was removed, False when it was kept.
+        """
+        return remove_group_with_safeguards(index)

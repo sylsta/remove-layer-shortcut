@@ -6,10 +6,11 @@ pytest-qgis (see conftest.py). Run from the repository root::
 
     QT_QPA_PLATFORM=offscreen python3 -m pytest tests/qgis
 
-What is checked: the plugin puts one indicator on each layer of the layer tree
-(present at start-up, added later, moved in the tree), removes them when a
-layer goes away or the plugin is unloaded, and a click on the indicator
-removes the layer from the project with the safeguards of the native QGIS
+What is checked: the plugin puts one indicator on each layer and on each
+group of the layer tree (present at start-up, added later, moved in the
+tree, nested groups included), removes them when a node goes away or the
+plugin is unloaded, and a click on the indicator removes the layer, or the
+group with all its layers, with the safeguards of the native QGIS
 command, QgisApp::removeLayer() (src/app/qgisapp.cpp, same logic in the
 3.34, 3.44, 4.2 and master sources): required layers are refused, unsaved
 edits are saved or discarded on request (Cancel keeps everything), for
@@ -33,6 +34,8 @@ from qgis.core import (
     QgsApplication,
     QgsCoordinateTransform,
     QgsFeature,
+    QgsGroupLayer,
+    QgsLayerTreeGroup,
     QgsLayerTreeLayer,
     QgsMapLayer,
     QgsMeshLayer,
@@ -89,6 +92,8 @@ class FakeDialogs:
     Each call is recorded as ``(kind, title, text)`` in ``calls``. Answers:
 
     * ``question`` (the "Stop Editing" Save / Discard / Cancel question):
+      the next answer of ``question_answers`` while that list is not empty
+      (one answer per question, for the layers of a group), then
       ``question_answer``, Cancel by default;
     * ``warning`` with a Cancel button (the "Remove legend entries?"
       confirmation): ``confirm_answer``, Cancel by default;
@@ -102,6 +107,7 @@ class FakeDialogs:
     def __init__(self) -> None:
         self.calls: list[tuple[str, str, str]] = []
         self.question_answer = Button.Cancel
+        self.question_answers: list = []
         self.confirm_answer = Button.Cancel
 
     @staticmethod
@@ -113,6 +119,8 @@ class FakeDialogs:
 
     def question(self, *args, **kwargs):
         self.calls.append(("question", args[1], args[2]))
+        if self.question_answers:
+            return self.question_answers.pop(0)
         return self.question_answer
 
     def warning(self, *args, **kwargs):
@@ -262,6 +270,7 @@ def test_french_translation(
     from qgis.PyQt.QtCore import QCoreApplication
 
     from remove_layer_shortcut.gui.layer_tree_indicator import (
+        RemoveGroupShortcutIndicator,
         RemoveLayerShortcutIndicator,
     )
 
@@ -280,6 +289,7 @@ def test_french_translation(
         assert RemoveLayerShortcutIndicator("any id").toolTip() == (
             "Supprimer la couche"
         )
+        assert RemoveGroupShortcutIndicator().toolTip() == "Supprimer le groupe"
         message = QCoreApplication.translate(
             "RemoveLayerShortcut",
             "The layer {} has unsaved changes. Save or discard them, then retry.",
@@ -294,6 +304,7 @@ def test_french_translation(
         # the next tests must see the English strings.
         QCoreApplication.removeTranslator(instance.translator)
     assert RemoveLayerShortcutIndicator("any id").toolTip() == "Remove layer"
+    assert RemoveGroupShortcutIndicator().toolTip() == "Remove group"
 
 
 def test_unload_removes_translator(
@@ -1143,3 +1154,523 @@ def test_confirmation_message_counts_one_entry(
     text = dialogs.calls[0][2]
     assert "%n" not in text
     assert "1" in text
+
+
+# ---------------------------------------------------------------------------
+# Groups: indicators
+# ---------------------------------------------------------------------------
+#
+# Every group of the tree carries the single group indicator of the plugin
+# (plugin.group_indicator). The tests below check that it follows the
+# groups (start-up, new groups, nested groups, drag and drop, removal), and
+# that the layers of a group moved as a whole keep their own indicator.
+
+
+def new_layer(name: str) -> QgsVectorLayer:
+    """A small in-memory point layer named ``name``."""
+    layer = QgsVectorLayer("Point?crs=EPSG:4326&field=name:string", name, "memory")
+    assert layer.isValid()
+    return layer
+
+
+def add_layer_to_group(layer: QgsMapLayer, group: QgsLayerTreeGroup) -> None:
+    """Add ``layer`` to the project and give it a node in ``group`` only.
+
+    ``addMapLayer(layer, False)`` adds the layer without node: the node is
+    then created where the test wants it, as QGIS does when a layer is
+    loaded into the selected group.
+    """
+    QgsProject.instance().addMapLayer(layer, False)
+    group.addLayer(layer)
+
+
+def group_indicators(plugin, view, node) -> list:
+    """The group indicators of the plugin attached to ``node``."""
+    return [ind for ind in view.indicators(node) if ind is plugin.group_indicator]
+
+
+def click_group(plugin, view, group: QgsLayerTreeGroup) -> None:
+    """Click the group indicator on the row of ``group``.
+
+    The group indicator is shared by all groups: the clicked row, sent by
+    the view as a QModelIndex, tells which group to remove.
+    """
+    index = view.node2index(group)
+    assert index.isValid()
+    plugin.group_indicator.clicked.emit(index)
+
+
+@pytest.fixture
+def nested_groups():
+    """A tree "outer" > ("layer a", "inner" > "layer b"), in a new project.
+
+    Returns a dict with the two groups and the two layer ids (a removed
+    layer is deleted by the project: its Python wrapper must not be used
+    afterwards, its id can).
+    """
+    root = QgsProject.instance().layerTreeRoot()
+    outer = root.addGroup("outer")
+    layer_a = new_layer("layer a")
+    add_layer_to_group(layer_a, outer)
+    inner = outer.addGroup("inner")
+    layer_b = new_layer("layer b")
+    add_layer_to_group(layer_b, inner)
+    return {
+        "outer": outer,
+        "inner": inner,
+        "layer_a": layer_a,
+        "layer_b": layer_b,
+        "a": layer_a.id(),
+        "b": layer_b.id(),
+    }
+
+
+def test_group_indicator_added_to_existing_groups(
+    plugin_class, qgis_iface, layer_tree_view, qgis_new_project
+) -> None:
+    """Groups already in the tree when QGIS starts the plugin get the indicator."""
+    root = QgsProject.instance().layerTreeRoot()
+    outer = root.addGroup("outer")
+    inner = outer.addGroup("inner")
+    instance = plugin_class(qgis_iface)
+    instance.initGui()
+    try:
+        assert len(group_indicators(instance, layer_tree_view, outer)) == 1
+        assert len(group_indicators(instance, layer_tree_view, inner)) == 1
+    finally:
+        instance.unload()
+
+
+def test_group_indicator_added_to_new_groups(plugin, layer_tree_view) -> None:
+    """A group created while the plugin runs, at any depth, gets the indicator."""
+    root = QgsProject.instance().layerTreeRoot()
+    outer = root.addGroup("outer")
+    inner = outer.addGroup("inner")
+
+    assert len(group_indicators(plugin, layer_tree_view, outer)) == 1
+    assert len(group_indicators(plugin, layer_tree_view, inner)) == 1
+
+
+def test_group_indicator_has_icon_and_tooltip(plugin) -> None:
+    """The group indicator shows the QGIS "remove" icon and its own tooltip."""
+    assert not plugin.group_indicator.icon().isNull()
+    # English source string: the tests run without the French translator.
+    assert plugin.group_indicator.toolTip() == "Remove group"
+
+
+def test_layer_node_has_no_group_indicator(
+    plugin, memory_layer, layer_tree_view
+) -> None:
+    """A layer node carries the layer indicator only, never the group one."""
+    QgsProject.instance().addMapLayer(memory_layer)
+    node = QgsProject.instance().layerTreeRoot().findLayer(memory_layer.id())
+
+    assert group_indicators(plugin, layer_tree_view, node) == []
+
+
+def test_indicators_follow_group_moved_in_tree(
+    plugin, nested_groups, layer_tree_view
+) -> None:
+    """Moving a group keeps the indicators of the group and of its content.
+
+    QgsLayerTreeModel moves a node by drag and drop by inserting a copy of
+    it at the new place, then removing the original. When the copy of a
+    group is inserted, QGIS re-inserts its children one by one
+    (QgsLayerTreeNode::insertChildrenPrivate), so every node of the copy is
+    signalled and gets its indicator back.
+    """
+    root = QgsProject.instance().layerTreeRoot()
+    outer = nested_groups["outer"]
+    target = root.addGroup("target")
+
+    target.addChildNode(outer.clone())
+    root.removeChildNode(outer)
+
+    moved_outer = target.findGroup("outer")
+    moved_inner = moved_outer.findGroup("inner")
+    assert len(group_indicators(plugin, layer_tree_view, moved_outer)) == 1
+    assert len(group_indicators(plugin, layer_tree_view, moved_inner)) == 1
+    # The layers moved with the group still have their indicator.
+    assert len(plugin_indicators(layer_tree_view, nested_groups["a"])) == 1
+    assert len(plugin_indicators(layer_tree_view, nested_groups["b"])) == 1
+    # They stayed in the project: moving is not removing.
+    assert set(plugin.indicators) == {nested_groups["a"], nested_groups["b"]}
+
+
+def test_indicators_detached_from_nested_nodes(
+    plugin, nested_groups, layer_tree_view, monkeypatch
+) -> None:
+    """Removing a group detaches the indicators of every node below it.
+
+    QgsLayerTreeView keeps its indicators in a table keyed by node address
+    and never cleans it by itself: the plugin must detach the indicators of
+    the removed group and of all its children before they are deleted (QGIS
+    signals the children first, see QgsLayerTreeNode::removeChildrenPrivate).
+    The calls to removeIndicator() are recorded by node name.
+    """
+    detached: list[str] = []
+    real_remove = layer_tree_view.removeIndicator
+
+    def record(node, indicator):
+        detached.append(node.name())
+        real_remove(node, indicator)
+
+    monkeypatch.setattr(layer_tree_view, "removeIndicator", record)
+
+    QgsProject.instance().layerTreeRoot().removeChildNode(nested_groups["outer"])
+
+    assert {"outer", "inner", "layer a", "layer b"} <= set(detached)
+
+
+def test_unload_removes_group_indicator(
+    plugin_class, qgis_iface, layer_tree_view, qgis_new_project
+) -> None:
+    """After unload, no group carries the indicator and new groups get none."""
+    root = QgsProject.instance().layerTreeRoot()
+    group = root.addGroup("group")
+    instance = plugin_class(qgis_iface)
+    instance.initGui()
+    indicator = instance.group_indicator
+    assert indicator in layer_tree_view.indicators(group)
+
+    instance.unload()
+
+    assert instance.group_indicator is None
+    assert indicator not in layer_tree_view.indicators(group)
+    other = root.addGroup("other")
+    assert indicator not in layer_tree_view.indicators(other)
+
+
+# ---------------------------------------------------------------------------
+# Groups: click on the group indicator
+# ---------------------------------------------------------------------------
+
+
+def test_click_removes_group_and_its_layers(
+    plugin, nested_groups, layer_tree_view, no_confirmation, dialogs
+) -> None:
+    """The group, its sub-groups and all their layers leave the project."""
+    project = QgsProject.instance()
+    root = project.layerTreeRoot()
+
+    click_group(plugin, layer_tree_view, nested_groups["outer"])
+
+    assert root.findGroup("outer") is None
+    assert root.findGroup("inner") is None
+    assert project.mapLayer(nested_groups["a"]) is None
+    assert project.mapLayer(nested_groups["b"]) is None
+    assert plugin.indicators == {}
+    assert dialogs.calls == []
+
+
+def test_click_removes_only_the_clicked_group(
+    plugin, nested_groups, layer_tree_view, no_confirmation
+) -> None:
+    """A click on a sub-group leaves its parent group and siblings in place."""
+    project = QgsProject.instance()
+
+    click_group(plugin, layer_tree_view, nested_groups["inner"])
+
+    assert project.layerTreeRoot().findGroup("outer") is not None
+    assert project.layerTreeRoot().findGroup("inner") is None
+    assert project.mapLayer(nested_groups["a"]) is not None
+    assert project.mapLayer(nested_groups["b"]) is None
+
+
+def test_click_on_group_without_index_does_nothing(
+    plugin, nested_groups, no_confirmation, dialogs
+) -> None:
+    """Without the clicked row, nothing tells which group to remove."""
+    plugin.group_indicator.clicked.emit(QModelIndex())
+
+    assert QgsProject.instance().layerTreeRoot().findGroup("outer") is not None
+    assert QgsProject.instance().mapLayer(nested_groups["a"]) is not None
+    assert dialogs.calls == []
+
+
+def test_required_layer_in_sub_group_keeps_whole_group(
+    plugin, nested_groups, layer_tree_view, dialogs
+) -> None:
+    """One required layer, even deep in a sub-group, refuses the whole removal.
+
+    QGIS lists the required layers in a single "Required Layers" warning and
+    removes nothing.
+    """
+    make_required(nested_groups["layer_b"])
+    project = QgsProject.instance()
+
+    click_group(plugin, layer_tree_view, nested_groups["outer"])
+
+    assert dialogs.titles() == ["Required Layers"]
+    assert "layer b" in dialogs.calls[0][2]
+    assert "layer a" not in dialogs.calls[0][2]
+    assert project.layerTreeRoot().findGroup("outer") is not None
+    assert project.mapLayer(nested_groups["a"]) is not None
+    assert project.mapLayer(nested_groups["b"]) is not None
+
+
+def test_required_layers_listed_together(
+    plugin, nested_groups, layer_tree_view, dialogs
+) -> None:
+    """Several required layers are named in the same warning, one per line."""
+    make_required(nested_groups["layer_a"])
+    make_required(nested_groups["layer_b"])
+
+    click_group(plugin, layer_tree_view, nested_groups["outer"])
+
+    assert dialogs.titles() == ["Required Layers"]
+    assert "layer a\nlayer b" in dialogs.calls[0][2]
+
+
+def test_unsaved_edits_asked_in_tree_order_and_cancel_keeps_group(
+    plugin, nested_groups, layer_tree_view, dialogs
+) -> None:
+    """Each modified layer is asked about, in the order of the tree.
+
+    "Save" for the first layer then "Cancel" for the second stops the
+    removal: the group and both layers stay. As in QGIS, the choice already
+    made for the first layer is kept (its edits are saved).
+    """
+    layer_a = nested_groups["layer_a"]
+    layer_b = nested_groups["layer_b"]
+    add_feature(layer_a)
+    add_feature(layer_b)
+    dialogs.question_answers = [Button.Save, Button.Cancel]
+
+    click_group(plugin, layer_tree_view, nested_groups["outer"])
+
+    assert dialogs.titles() == ["Stop Editing", "Stop Editing"]
+    assert "layer a" in dialogs.calls[0][2]
+    assert "layer b" in dialogs.calls[1][2]
+    assert QgsProject.instance().layerTreeRoot().findGroup("outer") is not None
+    assert not layer_a.isEditable() and layer_a.featureCount() == 1
+    assert layer_b.isModified()
+
+
+def test_unsaved_edits_discarded_then_group_removed(
+    plugin, nested_groups, layer_tree_view, dialogs, no_confirmation
+) -> None:
+    """Answering "Discard" for every modified layer removes the whole group."""
+    add_feature(nested_groups["layer_a"])
+    add_feature(nested_groups["layer_b"])
+    dialogs.question_answer = Button.Discard
+
+    click_group(plugin, layer_tree_view, nested_groups["outer"])
+
+    assert dialogs.titles() == ["Stop Editing", "Stop Editing"]
+    assert QgsProject.instance().mapLayer(nested_groups["a"]) is None
+    assert QgsProject.instance().mapLayer(nested_groups["b"]) is None
+
+
+def test_task_on_layer_of_group_keeps_group(
+    plugin, nested_groups, layer_tree_view, dialogs, no_confirmation
+) -> None:
+    """A task running on one layer of a sub-group refuses the whole removal."""
+    manager = QgsApplication.taskManager()
+    task = WaitUntilCanceledTask("group test task", QgsTask.Flag.CanCancel)
+    task.setDependentLayers([nested_groups["layer_b"]])
+    manager.addTask(task)
+    try:
+        click_group(plugin, layer_tree_view, nested_groups["outer"])
+
+        assert dialogs.titles() == ["Active Tasks"]
+        assert "group test task" in dialogs.calls[0][2]
+        assert QgsProject.instance().layerTreeRoot().findGroup("outer") is not None
+        assert QgsProject.instance().mapLayer(nested_groups["b"]) is not None
+    finally:
+        manager.cancelAll()
+        wait_for(lambda: manager.countActiveTasks() == 0)
+
+
+def test_group_confirmation_counts_one_entry(
+    plugin, nested_groups, layer_tree_view, ask_to_delete, dialogs
+) -> None:
+    """The confirmation counts the removed node, not its layers, as in QGIS.
+
+    "Remove %n legend entries?" with n = 1 for a group of two layers; Cancel
+    keeps everything.
+    """
+    ask_to_delete(True)
+
+    click_group(plugin, layer_tree_view, nested_groups["outer"])
+
+    assert dialogs.titles() == ["Remove layers and groups"]
+    text = dialogs.calls[0][2]
+    assert "%n" not in text and "1" in text and "2" not in text
+    assert QgsProject.instance().layerTreeRoot().findGroup("outer") is not None
+
+
+def test_group_removed_after_ok(
+    plugin, nested_groups, layer_tree_view, ask_to_delete, dialogs
+) -> None:
+    """Answering "OK" to the confirmation removes the group."""
+    ask_to_delete(True)
+    dialogs.confirm_answer = Button.Ok
+
+    click_group(plugin, layer_tree_view, nested_groups["outer"])
+
+    assert QgsProject.instance().layerTreeRoot().findGroup("outer") is None
+
+
+def test_shift_skips_group_confirmation(
+    plugin, nested_groups, layer_tree_view, ask_to_delete, dialogs, shift_key
+) -> None:
+    """Holding Shift removes the group without asking, as in QGIS."""
+    ask_to_delete(True)
+    shift_key["held"] = True
+
+    click_group(plugin, layer_tree_view, nested_groups["outer"])
+
+    assert dialogs.calls == []
+    assert QgsProject.instance().layerTreeRoot().findGroup("outer") is None
+
+
+def test_empty_group_removed_without_confirmation(
+    plugin, layer_tree_view, ask_to_delete, dialogs
+) -> None:
+    """QGIS never asks before removing a single empty group."""
+    ask_to_delete(True)
+    root = QgsProject.instance().layerTreeRoot()
+    group = root.addGroup("empty")
+
+    click_group(plugin, layer_tree_view, group)
+
+    assert dialogs.calls == []
+    assert root.findGroup("empty") is None
+
+
+def test_group_with_only_empty_sub_group_asks_confirmation(
+    plugin, layer_tree_view, ask_to_delete, dialogs
+) -> None:
+    """A group holding an empty sub-group is not empty: QGIS asks."""
+    ask_to_delete(True)
+    root = QgsProject.instance().layerTreeRoot()
+    group = root.addGroup("outer")
+    group.addGroup("inner")
+
+    click_group(plugin, layer_tree_view, group)
+
+    assert dialogs.titles() == ["Remove layers and groups"]
+    assert root.findGroup("outer") is not None
+
+
+def make_private(layer: QgsMapLayer) -> None:
+    """Flag a layer as private (hidden from the layers panel)."""
+    private = QgsMapLayer.LayerFlag.Private
+    layer.setFlags(QgsMapLayer.LayerFlag(int(layer.flags()) | int(private)))
+    assert layer.flags() & private
+
+
+def test_confirmation_lists_hidden_direct_children(
+    plugin, nested_groups, layer_tree_view, ask_to_delete, dialogs
+) -> None:
+    """Hidden layers among the direct children of the group are announced.
+
+    QGIS only looks at the direct children of the removed nodes: a hidden
+    layer of a sub-group is removed without being named.
+    """
+    ask_to_delete(True)
+    make_private(nested_groups["layer_a"])
+    make_private(nested_groups["layer_b"])
+
+    click_group(plugin, layer_tree_view, nested_groups["outer"])
+
+    text = dialogs.calls[0][2]
+    assert "The following hidden layers will be removed:\nlayer a" in text
+    assert "layer b" not in text
+
+
+def test_confirmation_lists_at_most_ten_hidden_layers(
+    plugin, layer_tree_view, ask_to_delete, dialogs
+) -> None:
+    """Past ten hidden layers, QGIS adds "(N more hidden layer(s))"."""
+    ask_to_delete(True)
+    group = QgsProject.instance().layerTreeRoot().addGroup("hidden")
+    for number in range(12):
+        layer = new_layer(f"hidden {number:02d}")
+        make_private(layer)
+        add_layer_to_group(layer, group)
+
+    click_group(plugin, layer_tree_view, group)
+
+    text = dialogs.calls[0][2]
+    assert "hidden 09" in text
+    assert "hidden 10" not in text
+    assert text.endswith("(2 more hidden layer(s))")
+
+
+def test_layer_also_outside_group_stays_in_project(
+    plugin, nested_groups, layer_tree_view, no_confirmation
+) -> None:
+    """A layer with another node outside the removed group stays loaded.
+
+    QGIS removes from the project only the layers left without any node in
+    the tree; the other node keeps its indicator.
+    """
+    project = QgsProject.instance()
+    root = project.layerTreeRoot()
+    root.addLayer(nested_groups["layer_b"])
+
+    click_group(plugin, layer_tree_view, nested_groups["outer"])
+
+    assert project.mapLayer(nested_groups["a"]) is None
+    assert project.mapLayer(nested_groups["b"]) is not None
+    assert len(plugin_indicators(layer_tree_view, nested_groups["b"])) == 1
+
+
+def test_layer_twice_in_group_asked_once(
+    plugin, layer_tree_view, dialogs, no_confirmation
+) -> None:
+    """A layer with two nodes in the group goes through the safeguards once."""
+    group = QgsProject.instance().layerTreeRoot().addGroup("group")
+    layer = new_layer("twice")
+    add_layer_to_group(layer, group)
+    group.addLayer(layer)
+    layer_id = layer.id()
+    add_feature(layer)
+    dialogs.question_answer = Button.Discard
+
+    click_group(plugin, layer_tree_view, group)
+
+    assert dialogs.titles() == ["Stop Editing"]
+    assert QgsProject.instance().mapLayer(layer_id) is None
+
+
+def test_click_on_layer_with_two_nodes_removes_that_node_only(
+    plugin, memory_layer, layer_tree_view, no_confirmation
+) -> None:
+    """The layer button removes its own row: the layer stays if shown elsewhere.
+
+    Same as the native command, which removes the selected node and lets
+    the project keep a layer that still has a node in the tree.
+    """
+    project = QgsProject.instance()
+    project.addMapLayer(memory_layer)
+    root = project.layerTreeRoot()
+    group = root.addGroup("group")
+    group.addLayer(memory_layer)
+    node = group.findLayer(memory_layer.id())
+
+    click(plugin.indicators[memory_layer.id()], layer_tree_view.node2index(node))
+
+    assert project.mapLayer(memory_layer.id()) is not None
+    assert group.findLayer(memory_layer.id()) is None
+    assert root.findLayer(memory_layer.id()) is not None
+
+
+def test_group_layer_removed_with_group(
+    plugin, nested_groups, layer_tree_view, no_confirmation
+) -> None:
+    """The group layer of a group ("Set group layer") goes away with it."""
+    project = QgsProject.instance()
+    outer = nested_groups["outer"]
+    options = QgsGroupLayer.LayerOptions(project.transformContext())
+    group_layer = outer.convertToGroupLayer(options)
+    assert group_layer is not None
+    project.addMapLayer(group_layer, False)
+    group_layer_id = group_layer.id()
+
+    click_group(plugin, layer_tree_view, outer)
+
+    assert project.mapLayer(group_layer_id) is None
+    assert project.mapLayer(nested_groups["a"]) is None

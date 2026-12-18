@@ -8,27 +8,38 @@ pytest-qgis (see conftest.py). Run from the repository root::
 What is checked: the plugin puts one indicator on each layer of the layer tree
 (present at start-up, added later, moved in the tree), removes them when a
 layer goes away or the plugin is unloaded, and a click on the indicator
-removes the layer from the project.
+removes the layer from the project with the safeguards of the native QGIS
+command, QgisApp::removeLayer() (src/app/qgisapp.cpp, same logic in the
+3.34, 3.44, 4.2 and master sources): required layers are refused, unsaved
+edits are saved or discarded on request (Cancel keeps everything), layers
+used by a running task are refused, and the "qgis/askToDeleteLayers"
+confirmation is asked unless Shift is held down.
 
-What is documented as not done yet (xfail): the click bypasses the safeguards
-that QGIS applies in QgisApp::removeLayer() (src/app/qgisapp.cpp, identical in
-the 3.34, 3.44 and 4.2 sources): required layers, layers in edit mode, layers
-used by a running task and the "qgis/askToDeleteLayers" confirmation.
+Every dialog is answered by the ``dialogs`` fixture (autouse): a modal dialog
+would otherwise block the test run forever.
 """
 
 from __future__ import annotations
 
+import time
+
 import pytest
 from qgis.core import (
+    Qgis,
+    QgsApplication,
     QgsFeature,
     QgsLayerTreeLayer,
     QgsMapLayer,
     QgsProject,
     QgsSettings,
+    QgsTask,
     QgsVectorLayer,
 )
-from qgis.PyQt.QtCore import QModelIndex
-from qgis.PyQt.QtWidgets import QMessageBox
+from qgis.PyQt.QtCore import QModelIndex, Qt
+from qgis.PyQt.QtWidgets import QApplication, QMessageBox
+
+Button = QMessageBox.StandardButton
+ASK_KEY = "qgis/askToDeleteLayers"
 
 
 def plugin_indicators(view, layer_id: str) -> list:
@@ -44,13 +55,146 @@ def plugin_indicators(view, layer_id: str) -> list:
     return [ind for ind in view.indicators(node) if isinstance(ind, RemoveLayerShortcutIndicator)]
 
 
-def click(indicator) -> None:
+def click(indicator, index: QModelIndex | None = None) -> None:
     """Simulate a click on an indicator.
 
     QgsLayerTreeView emits QgsLayerTreeViewIndicator::clicked(QModelIndex)
-    when the user clicks the icon; the plugin does not use the index.
+    with the index of the clicked row. Without ``index``, an invalid index
+    is sent: the plugin then finds the layer node by itself.
     """
-    indicator.clicked.emit(QModelIndex())
+    indicator.clicked.emit(index if index is not None else QModelIndex())
+
+
+# ---------------------------------------------------------------------------
+# Fixtures: dialogs and settings
+# ---------------------------------------------------------------------------
+
+
+class FakeDialogs:
+    """Stand-in for the static QMessageBox functions.
+
+    Each call is recorded as ``(kind, title, text)`` in ``calls``. Answers:
+
+    * ``question`` (the "Stop Editing" Save / Discard / Cancel question):
+      ``question_answer``, Cancel by default;
+    * ``warning`` with a Cancel button (the "Remove legend entries?"
+      confirmation): ``confirm_answer``, Cancel by default;
+    * ``warning`` without Cancel button (information only: required layer,
+      active tasks): Ok.
+
+    The defaults refuse everything, so a test that forgets to answer can
+    only keep the layer, never lose it.
+    """
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, str, str]] = []
+        self.question_answer = Button.Cancel
+        self.confirm_answer = Button.Cancel
+
+    @staticmethod
+    def _buttons(args, kwargs):
+        """The ``buttons`` argument of a static QMessageBox call, if any."""
+        if "buttons" in kwargs:
+            return kwargs["buttons"]
+        return args[3] if len(args) > 3 else None
+
+    def question(self, *args, **kwargs):
+        self.calls.append(("question", args[1], args[2]))
+        return self.question_answer
+
+    def warning(self, *args, **kwargs):
+        self.calls.append(("warning", args[1], args[2]))
+        buttons = self._buttons(args, kwargs)
+        if buttons is not None and bool(buttons & Button.Cancel):
+            return self.confirm_answer
+        return Button.Ok
+
+    def titles(self) -> list[str]:
+        return [title for _kind, title, _text in self.calls]
+
+
+@pytest.fixture(autouse=True)
+def dialogs(monkeypatch) -> FakeDialogs:
+    """Answer every dialog of QMessageBox without showing it."""
+    fake = FakeDialogs()
+    monkeypatch.setattr(QMessageBox, "question", fake.question)
+    monkeypatch.setattr(QMessageBox, "warning", fake.warning)
+    # Any other dialog would block: fail loudly instead.
+    for name in ("information", "critical", "exec", "exec_"):
+        monkeypatch.setattr(
+            QMessageBox,
+            name,
+            lambda *args, _name=name, **kwargs: pytest.fail(f"unexpected QMessageBox.{_name}"),
+            raising=False,
+        )
+    return fake
+
+
+@pytest.fixture(autouse=True)
+def shift_key(monkeypatch) -> dict:
+    """Control the Shift key seen by the plugin (released by default).
+
+    The plugin reads QApplication.queryKeyboardModifiers(), the real state
+    of the keyboard; set ``shift_key["held"] = True`` to simulate Shift.
+    """
+    state = {"held": False}
+
+    def modifiers():
+        if state["held"]:
+            return Qt.KeyboardModifier.ShiftModifier
+        return Qt.KeyboardModifier.NoModifier
+
+    monkeypatch.setattr(QApplication, "queryKeyboardModifiers", staticmethod(modifiers))
+    return state
+
+
+@pytest.fixture
+def ask_to_delete():
+    """Set qgis/askToDeleteLayers for a test, restored afterwards.
+
+    Usage: ``ask_to_delete(False)``. Default of QGIS when unset: true.
+    """
+    settings = QgsSettings()
+    had_value = settings.contains(ASK_KEY)
+    previous = settings.value(ASK_KEY, True, bool)
+
+    def set_value(value: bool) -> None:
+        settings.setValue(ASK_KEY, value)
+
+    yield set_value
+
+    if had_value:
+        settings.setValue(ASK_KEY, previous)
+    else:
+        settings.remove(ASK_KEY)
+
+
+@pytest.fixture
+def no_confirmation(ask_to_delete) -> None:
+    """Disable the confirmation, for tests about something else."""
+    ask_to_delete(False)
+
+
+def make_required(layer: QgsMapLayer) -> None:
+    """Mark a layer as required by the project (clear its Removable flag).
+
+    That is what the "Required" check box of Project Properties > Data
+    Sources does. The new value is computed on ints and converted back to
+    the enum: with PyQt6 (QGIS 4), ``&``, ``^`` and ``~`` on this flag give a
+    plain int, which setFlags() rejects. The scoped enum name is valid with
+    PyQt5 (QGIS 3) and required by PyQt6.
+    """
+    removable = QgsMapLayer.LayerFlag.Removable
+    assert layer.flags() & removable, "layers are removable by default"
+    layer.setFlags(QgsMapLayer.LayerFlag(int(layer.flags()) & ~int(removable)))
+    assert not layer.flags() & removable
+
+
+def add_feature(layer: QgsVectorLayer) -> None:
+    """Start editing ``layer`` and add one feature, left unsaved."""
+    assert layer.startEditing()
+    assert layer.addFeature(QgsFeature(layer.fields()))
+    assert layer.isModified()
 
 
 # ---------------------------------------------------------------------------
@@ -166,7 +310,7 @@ def test_unload_removes_indicators_and_signals(
 # ---------------------------------------------------------------------------
 
 
-def test_click_removes_layer(plugin, memory_layer) -> None:
+def test_click_removes_layer(plugin, memory_layer, no_confirmation, dialogs) -> None:
     """A click on the indicator removes the layer from the project."""
     project = QgsProject.instance()
     project.addMapLayer(memory_layer)
@@ -175,10 +319,12 @@ def test_click_removes_layer(plugin, memory_layer) -> None:
     click(plugin.indicators[layer_id])
 
     assert project.mapLayer(layer_id) is None
+    assert project.layerTreeRoot().findLayer(layer_id) is None
     assert plugin.indicators == {}
+    assert dialogs.calls == []
 
 
-def test_click_removes_only_its_layer(plugin, memory_layer) -> None:
+def test_click_removes_only_its_layer(plugin, memory_layer, no_confirmation) -> None:
     """The other layers of the project are left untouched."""
     project = QgsProject.instance()
     other = QgsVectorLayer("Point?crs=EPSG:4326", "other", "memory")
@@ -194,96 +340,319 @@ def test_click_removes_only_its_layer(plugin, memory_layer) -> None:
     assert list(plugin.indicators) == [other.id()]
 
 
-def test_click_on_indicator_of_removed_layer_does_nothing(plugin_class, qgis_new_project) -> None:
+def test_click_with_index_of_clicked_row(
+    plugin, memory_layer, layer_tree_view, no_confirmation
+) -> None:
+    """The index sent by the layers panel designates the node to remove."""
+    project = QgsProject.instance()
+    project.addMapLayer(memory_layer)
+    layer_id = memory_layer.id()
+    node = project.layerTreeRoot().findLayer(layer_id)
+    index = layer_tree_view.node2index(node)
+    assert index.isValid()
+
+    click(plugin.indicators[layer_id], index)
+
+    assert project.mapLayer(layer_id) is None
+
+
+def test_click_on_indicator_of_removed_layer_does_nothing(
+    plugin_class, qgis_new_project, dialogs
+) -> None:
     """An indicator whose layer is gone must not raise when clicked."""
     from remove_layer_shortcut.remove_layer_shortcut import RemoveLayerShortcutIndicator
 
     indicator = RemoveLayerShortcutIndicator("no_such_layer_id")
     click(indicator)  # no exception expected
+    assert dialogs.calls == []
 
 
 # ---------------------------------------------------------------------------
-# Native safeguards of QGIS (known bug, not fixed yet)
+# Safeguard 1: required layers
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture
-def answer_no_to_dialogs(monkeypatch):
-    """Make every static QMessageBox answer "No" / "Cancel" immediately.
+def test_click_keeps_required_layer(plugin, memory_layer, dialogs) -> None:
+    """A layer marked as required (not Removable) stays in the project.
 
-    The safeguards of QGIS ask or warn with modal dialogs; in a test they
-    would block forever. Whatever dialog a future fix shows, it is answered
-    with the refusal, so the layer must still be in the project afterwards.
+    QGIS shows the "Required Layers" warning and stops there: no
+    confirmation is asked.
     """
-    buttons = QMessageBox.StandardButton
-    monkeypatch.setattr(QMessageBox, "question", lambda *args, **kwargs: buttons.No)
-    monkeypatch.setattr(QMessageBox, "warning", lambda *args, **kwargs: buttons.Ok)
-    monkeypatch.setattr(QMessageBox, "exec", lambda *args, **kwargs: buttons.Cancel)
-    # exec_() only exists with PyQt5 (QGIS 3): do not fail when it is absent.
-    monkeypatch.setattr(QMessageBox, "exec_", lambda *args, **kwargs: buttons.Cancel, raising=False)
-
-
-@pytest.mark.xfail(
-    strict=True,
-    reason="Known bug: the indicator removes required layers. QGIS refuses "
-    "(QgisApp::removeLayer, 'Required Layers' warning).",
-)
-def test_click_keeps_required_layer(plugin, memory_layer, answer_no_to_dialogs) -> None:
-    """A layer marked as required (not Removable) stays in the project."""
     project = QgsProject.instance()
     project.addMapLayer(memory_layer)
-    # Scoped enum name: valid with PyQt5 (QGIS 3) and required by PyQt6 (QGIS 4).
-    memory_layer.setFlags(memory_layer.flags() & ~QgsMapLayer.LayerFlag.Removable)
-    assert not memory_layer.flags() & QgsMapLayer.LayerFlag.Removable
-
+    make_required(memory_layer)
     layer_id = memory_layer.id()
 
     click(plugin.indicators[layer_id])
 
-    # Compare ids: with the bug, the layer object is already deleted.
     assert project.mapLayer(layer_id) is not None
+    assert dialogs.titles() == ["Required Layers"]
+    assert memory_layer.name() in dialogs.calls[0][2]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Known bug: the indicator removes the layer without the "
-    "confirmation QGIS asks when qgis/askToDeleteLayers is true.",
-)
-def test_click_asks_confirmation(plugin, memory_layer, answer_no_to_dialogs) -> None:
-    """With the QGIS confirmation enabled, answering "No" keeps the layer."""
-    settings = QgsSettings()
-    previous = settings.value("qgis/askToDeleteLayers", True, bool)
-    settings.setValue("qgis/askToDeleteLayers", True)
-    try:
-        project = QgsProject.instance()
-        project.addMapLayer(memory_layer)
+def test_shift_does_not_bypass_required_layer(plugin, memory_layer, shift_key) -> None:
+    """Shift only skips the confirmation, never the other safeguards."""
+    project = QgsProject.instance()
+    project.addMapLayer(memory_layer)
+    make_required(memory_layer)
+    shift_key["held"] = True
 
-        layer_id = memory_layer.id()
+    click(plugin.indicators[memory_layer.id()])
 
-        click(plugin.indicators[layer_id])
-
-        assert project.mapLayer(layer_id) is not None
-    finally:
-        settings.setValue("qgis/askToDeleteLayers", previous)
+    assert project.mapLayer(memory_layer.id()) is not None
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Known bug: the indicator removes a layer in edit mode and loses "
-    "its unsaved changes; QGIS first asks to save or discard them.",
-)
-def test_click_keeps_layer_with_unsaved_edits(plugin, memory_layer, answer_no_to_dialogs) -> None:
-    """A layer with pending edits stays when the user cancels."""
+# ---------------------------------------------------------------------------
+# Safeguard 2: layers in edit mode
+# ---------------------------------------------------------------------------
+
+
+def test_click_keeps_layer_with_unsaved_edits(plugin, memory_layer, dialogs) -> None:
+    """A layer with pending edits stays, edits included, when the user cancels."""
+    project = QgsProject.instance()
+    project.addMapLayer(memory_layer)
+    add_feature(memory_layer)
+    layer_id = memory_layer.id()
+
+    click(plugin.indicators[layer_id])
+
+    assert project.mapLayer(layer_id) is not None
+    assert memory_layer.isEditable()
+    assert memory_layer.isModified()
+    # The Save / Discard / Cancel question was asked, then nothing else.
+    assert dialogs.titles() == ["Stop Editing"]
+    assert memory_layer.name() in dialogs.calls[0][2]
+
+
+def test_click_saves_edits_then_removes(plugin, memory_layer, dialogs, no_confirmation) -> None:
+    """Answering "Save" commits the edits, then removes the layer."""
+    project = QgsProject.instance()
+    project.addMapLayer(memory_layer)
+    add_feature(memory_layer)
+    layer_id = memory_layer.id()
+    committed = []
+    memory_layer.afterCommitChanges.connect(lambda: committed.append(True))
+    dialogs.question_answer = Button.Save
+
+    click(plugin.indicators[layer_id])
+
+    assert committed == [True]
+    assert project.mapLayer(layer_id) is None
+
+
+def test_click_discards_edits_then_removes(plugin, memory_layer, dialogs, no_confirmation) -> None:
+    """Answering "Discard" rolls the edits back, then removes the layer."""
+    project = QgsProject.instance()
+    project.addMapLayer(memory_layer)
+    add_feature(memory_layer)
+    layer_id = memory_layer.id()
+    rolled_back = []
+    memory_layer.afterRollBack.connect(lambda: rolled_back.append(True))
+    dialogs.question_answer = Button.Discard
+
+    click(plugin.indicators[layer_id])
+
+    assert rolled_back == [True]
+    assert project.mapLayer(layer_id) is None
+
+
+def test_click_on_unmodified_layer_in_edit_mode(
+    plugin, memory_layer, dialogs, no_confirmation
+) -> None:
+    """In edit mode without change, QGIS leaves edit mode without asking."""
     project = QgsProject.instance()
     project.addMapLayer(memory_layer)
     assert memory_layer.startEditing()
-    assert memory_layer.addFeature(QgsFeature(memory_layer.fields()))
-    assert memory_layer.isModified()
-
     layer_id = memory_layer.id()
 
     click(plugin.indicators[layer_id])
 
-    # Compare ids: with the bug, the layer object is already deleted.
+    assert dialogs.calls == []
+    assert project.mapLayer(layer_id) is None
+
+
+def test_cancel_confirmation_after_save_keeps_layer(plugin, memory_layer, dialogs) -> None:
+    """The order is QGIS': edits are handled before the confirmation.
+
+    Saving, then cancelling the confirmation, keeps the layer with its
+    changes saved and edit mode closed, as in QGIS.
+    """
+    project = QgsProject.instance()
+    project.addMapLayer(memory_layer)
+    add_feature(memory_layer)
+    layer_id = memory_layer.id()
+    dialogs.question_answer = Button.Save
+    dialogs.confirm_answer = Button.Cancel
+
+    click(plugin.indicators[layer_id])
+
+    assert dialogs.titles() == ["Stop Editing", "Remove layers and groups"]
     assert project.mapLayer(layer_id) is not None
+    assert not memory_layer.isEditable()
+    assert memory_layer.featureCount() == 1
+
+
+def test_buffered_transaction_group_names_all_modified_layers(
+    plugin, memory_layer, dialogs
+) -> None:
+    """With buffered transaction groups, edits are saved / discarded together.
+
+    QGIS then asks about every modified layer of the project ("A and B"),
+    and Cancel keeps both layers with their edits.
+    """
+    project = QgsProject.instance()
+    project.setTransactionMode(Qgis.TransactionMode.BufferedGroups)
+    try:
+        other = QgsVectorLayer("Point?crs=EPSG:4326&field=name:string", "other", "memory")
+        project.addMapLayers([memory_layer, other])
+        assert project.startEditing(memory_layer)
+        assert memory_layer.addFeature(QgsFeature(memory_layer.fields()))
+        assert other.addFeature(QgsFeature(other.fields()))
+        assert memory_layer.isModified() and other.isModified()
+
+        click(plugin.indicators[memory_layer.id()])
+
+        assert dialogs.titles() == ["Stop Editing"]
+        question = dialogs.calls[0][2]
+        assert "points" in question and "other" in question
+        assert project.mapLayer(memory_layer.id()) is not None
+        assert memory_layer.isModified() and other.isModified()
+    finally:
+        project.rollBack(True, None)
+        project.setTransactionMode(Qgis.TransactionMode.Disabled)
+
+
+# ---------------------------------------------------------------------------
+# Safeguard 3: running tasks
+# ---------------------------------------------------------------------------
+
+
+class WaitUntilCanceledTask(QgsTask):
+    """A task that keeps running until it is canceled."""
+
+    def run(self) -> bool:
+        while not self.isCanceled():
+            time.sleep(0.01)
+        return False
+
+
+def wait_for(predicate, timeout: float = 10.0) -> None:
+    """Process Qt events until ``predicate()`` is true (or fail)."""
+    deadline = time.monotonic() + timeout
+    while not predicate():
+        assert time.monotonic() < deadline, "timeout"
+        QApplication.processEvents()
+        time.sleep(0.01)
+
+
+def test_click_keeps_layer_used_by_task(plugin, memory_layer, dialogs, no_confirmation) -> None:
+    """A layer used by a task of the task manager is refused, like in QGIS."""
+    project = QgsProject.instance()
+    project.addMapLayer(memory_layer)
+    layer_id = memory_layer.id()
+    manager = QgsApplication.taskManager()
+    task = WaitUntilCanceledTask("plugin test task", QgsTask.Flag.CanCancel)
+    task.setDependentLayers([memory_layer])
+    manager.addTask(task)
+    try:
+        click(plugin.indicators[layer_id])
+
+        assert project.mapLayer(layer_id) is not None
+        assert dialogs.titles() == ["Active Tasks"]
+        assert "plugin test task" in dialogs.calls[0][2]
+    finally:
+        manager.cancelAll()
+        wait_for(lambda: manager.countActiveTasks() == 0)
+
+    # Once the task is over, the layer can be removed.
+    wait_for(lambda: not manager.tasksDependentOnLayer(memory_layer))
+    click(plugin.indicators[layer_id])
+    assert project.mapLayer(layer_id) is None
+
+
+# ---------------------------------------------------------------------------
+# Safeguard 4: confirmation (qgis/askToDeleteLayers, Shift)
+# ---------------------------------------------------------------------------
+
+
+def test_click_asks_confirmation(plugin, memory_layer, ask_to_delete, dialogs) -> None:
+    """With the QGIS confirmation enabled, answering "Cancel" keeps the layer."""
+    ask_to_delete(True)
+    project = QgsProject.instance()
+    project.addMapLayer(memory_layer)
+    layer_id = memory_layer.id()
+
+    click(plugin.indicators[layer_id])
+
+    assert project.mapLayer(layer_id) is not None
+    assert dialogs.titles() == ["Remove layers and groups"]
+
+
+def test_confirmation_is_asked_by_default(plugin, memory_layer, ask_to_delete, dialogs) -> None:
+    """QGIS asks when the setting was never set (its default is true)."""
+    QgsSettings().remove(ASK_KEY)
+    project = QgsProject.instance()
+    project.addMapLayer(memory_layer)
+
+    click(plugin.indicators[memory_layer.id()])
+
+    assert project.mapLayer(memory_layer.id()) is not None
+    assert dialogs.titles() == ["Remove layers and groups"]
+
+
+def test_click_removes_after_ok(plugin, memory_layer, ask_to_delete, dialogs) -> None:
+    """Answering "OK" to the confirmation removes the layer."""
+    ask_to_delete(True)
+    dialogs.confirm_answer = Button.Ok
+    project = QgsProject.instance()
+    project.addMapLayer(memory_layer)
+    layer_id = memory_layer.id()
+
+    click(plugin.indicators[layer_id])
+
+    assert project.mapLayer(layer_id) is None
+
+
+def test_shift_skips_confirmation(plugin, memory_layer, ask_to_delete, dialogs, shift_key) -> None:
+    """Holding Shift removes without asking, as in QGIS."""
+    ask_to_delete(True)
+    shift_key["held"] = True
+    project = QgsProject.instance()
+    project.addMapLayer(memory_layer)
+    layer_id = memory_layer.id()
+
+    click(plugin.indicators[layer_id])
+
+    assert dialogs.calls == []
+    assert project.mapLayer(layer_id) is None
+
+
+def test_shift_does_not_skip_unsaved_edits(
+    plugin, memory_layer, ask_to_delete, dialogs, shift_key
+) -> None:
+    """Shift skips the confirmation but still protects unsaved edits."""
+    ask_to_delete(True)
+    shift_key["held"] = True
+    project = QgsProject.instance()
+    project.addMapLayer(memory_layer)
+    add_feature(memory_layer)
+
+    click(plugin.indicators[memory_layer.id()])
+
+    assert dialogs.titles() == ["Stop Editing"]
+    assert project.mapLayer(memory_layer.id()) is not None
     assert memory_layer.isModified()
+
+
+def test_confirmation_message_counts_one_entry(
+    plugin, memory_layer, ask_to_delete, dialogs
+) -> None:
+    """The text is QGIS' own "Remove %n legend entries?" with n = 1."""
+    ask_to_delete(True)
+    QgsProject.instance().addMapLayer(memory_layer)
+
+    click(plugin.indicators[memory_layer.id()])
+
+    text = dialogs.calls[0][2]
+    assert "%n" not in text
+    assert "1" in text

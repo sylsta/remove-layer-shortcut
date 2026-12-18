@@ -121,11 +121,6 @@ def test_qgis_maximum_version_covers_qgis4(metadata: ConfigParser) -> None:
     assert maximum == QGIS_MAX_SUPPORTED
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="metadata.txt still declares qgisMinimumVersion=3.16, but the "
-    "plugin is only tested from QGIS 3.34 on.",
-)
 def test_qgis_minimum_version_is_tested(metadata: ConfigParser) -> None:
     """The minimum version declared is the oldest one the CI tests."""
     minimum = Version(metadata.get("general", "qgisMinimumVersion"))

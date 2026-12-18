@@ -47,15 +47,19 @@ def plugin_class(qgis_app):
     which needs the QgsApplication created by pytest-qgis: importing it at the
     top of a test module would run before the application exists.
     """
-    from remove_layer_shortcut.remove_layer_shortcut import RemoveLayerShortcut
+    from remove_layer_shortcut.plugin_main import RemoveLayerShortcutPlugin
 
-    return RemoveLayerShortcut
+    return RemoveLayerShortcutPlugin
 
 
 @pytest.fixture
-def plugin(plugin_class, qgis_new_project) -> Iterator:
-    """A plugin started like QGIS does (initGui), unloaded after the test."""
-    instance = plugin_class()
+def plugin(plugin_class, qgis_iface, qgis_new_project) -> Iterator:
+    """A plugin started like QGIS does (initGui), unloaded after the test.
+
+    QGIS gives its interface to the plugin (classFactory(iface)): the stub
+    iface of pytest-qgis plays that part here.
+    """
+    instance = plugin_class(qgis_iface)
     instance.initGui()
     yield instance
     instance.unload()

@@ -62,7 +62,8 @@ def metadata() -> ConfigParser:
 def test_plugin_files_exist() -> None:
     """The files QGIS needs to load and display the plugin are present."""
     assert (PLUGIN_DIR / "__init__.py").is_file()
-    assert (PLUGIN_DIR / "remove_layer_shortcut.py").is_file()
+    assert (PLUGIN_DIR / "__about__.py").is_file()
+    assert (PLUGIN_DIR / "plugin_main.py").is_file()
     assert METADATA_FILE.is_file()
     assert (PLUGIN_DIR / "LICENSE").is_file()
 
@@ -136,3 +137,56 @@ def test_class_factory_is_exposed() -> None:
     import remove_layer_shortcut
 
     assert callable(remove_layer_shortcut.classFactory)
+
+
+# ---------------------------------------------------------------------------
+# __about__: the metadata as seen by the plugin code (Oslandia template)
+# ---------------------------------------------------------------------------
+
+
+def test_about_module_types() -> None:
+    """__about__ exposes the metadata with the types the template documents.
+
+    Same checks as the test_plg_metadata.py of the Oslandia QGIS plugin
+    template. __about__ only uses the standard library, so it is importable
+    without QGIS.
+    """
+    from remove_layer_shortcut import __about__
+
+    # metadata.txt and the plugin folder
+    assert isinstance(__about__.PLG_METADATA_FILE, Path)
+    assert __about__.PLG_METADATA_FILE.is_file()
+    assert isinstance(__about__.DIR_PLUGIN_ROOT, Path)
+    assert __about__.DIR_PLUGIN_ROOT.is_dir()
+    assert isinstance(__about__.__plugin_md__, dict)
+
+    # general
+    for name in (
+        "__author__",
+        "__copyright__",
+        "__email__",
+        "__license__",
+        "__summary__",
+        "__title__",
+        "__title_clean__",
+        "__version__",
+    ):
+        assert isinstance(getattr(__about__, name), str), name
+    assert isinstance(__about__.__keywords__, list)
+    assert isinstance(__about__.__plugin_dependencies__, list)
+    assert isinstance(__about__.__version_info__, tuple)
+    assert len(__about__.__title_clean__) <= len(__about__.__title__)
+
+
+def test_about_matches_metadata(metadata: ConfigParser) -> None:
+    """__about__ gives the very values of metadata.txt (no second source)."""
+    from remove_layer_shortcut import __about__
+
+    general = metadata["general"]
+    assert __about__.__title__ == general["name"]
+    assert __about__.__version__ == general["version"]
+    assert __about__.__author__ == general["author"]
+    assert __about__.__uri_repository__ == general["repository"]
+    assert __about__.__uri_tracker__ == general["tracker"]
+    assert __about__.__keywords__ == [t.strip() for t in general["tags"].split(",")]
+    assert __about__.__icon_path__.is_file()

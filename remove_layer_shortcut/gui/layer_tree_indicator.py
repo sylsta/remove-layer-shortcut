@@ -1,0 +1,91 @@
+#! python3  # noqa: E265
+
+"""Indicator showing the "Remove Layer" button in the layers panel.
+
+/***************************************************************************
+Remove Layer Shortcut
+                                 A QGIS plugin
+A very small plugin for removing layer from map canvas by adding convenient
+button directly in the layers panel.
+This plugin is directly inspired by the « Attribute Table Shortcut » plugin
+created by Angus McBride and uses most of its code.
+See : https://plugins.qgis.org/plugins/attributeshortcut/
+                              -------------------
+        begin                : 2025-11-03
+        copyright            : 2025 by Sylvain Théry - UMR 5281 ART-Dev
+        email                : sylvain.thery@cnrs.fr
+ ***************************************************************************/
+
+/***************************************************************************
+ *                                                                         *
+ *   This program is free software; you can redistribute it and/or modify  *
+ *   it under the terms of the GNU General Public License as published by  *
+ *   the Free Software Foundation; either version 2 of the License, or     *
+ *   (at your option) any later version.                                   *
+ *                                                                         *
+ ***************************************************************************/
+
+A QgsLayerTreeViewIndicator is the small clickable icon that QGIS draws on
+the right of a row of the layers panel (QGIS uses them itself for embedded
+layers, filters, edit mode...). This plugin attaches one indicator per layer;
+a click on it removes the layer through the same safeguards as the native
+"Remove Layer" command (see :mod:`remove_layer_shortcut.core.layer_removal`).
+"""
+
+from __future__ import annotations
+
+from typing import Optional
+
+from qgis.core import QgsApplication
+from qgis.gui import QgsLayerTreeViewIndicator
+from qgis.PyQt.QtCore import QCoreApplication, QModelIndex
+
+from remove_layer_shortcut.core.layer_removal import remove_layer_with_safeguards
+
+# The icon of the native "Remove Layer" action, taken from the active QGIS
+# theme, so that the button looks exactly like the toolbar button of QGIS.
+# getThemeIcon() needs a running QgsApplication: this module is therefore
+# only imported once QGIS (or the test application) is started.
+REMOVE_LAYER_ICON = QgsApplication.getThemeIcon("mActionRemoveLayer.svg")
+
+# Borrow the translation of "Remove Layer" from QGIS itself (context
+# QgsMapToolIdentifyAction), so that the tooltip is translated in every
+# language QGIS is translated in, without any translation in the plugin.
+REMOVE_LAYER_TOOLTIP = QCoreApplication.translate(
+    "QgsMapToolIdentifyAction", "Remove Layer"
+)
+
+
+class RemoveLayerShortcutIndicator(QgsLayerTreeViewIndicator):
+    """Indicator showing the "remove layer" button next to a layer.
+
+    One indicator exists per layer of the project; it is attached to the
+    layer's node in the layers panel and removes that layer when clicked.
+    """
+
+    def __init__(self, layer_id: str) -> None:
+        """Build the indicator of one layer.
+
+        :param layer_id: id of the layer (QgsMapLayer.id()) that a click on
+            this indicator removes. The id is kept rather than the layer
+            itself, so that the indicator never holds a dangling reference to
+            a layer deleted meanwhile.
+        """
+        super().__init__()
+        self.layer_id = layer_id
+        self.setIcon(REMOVE_LAYER_ICON)
+        self.setToolTip(REMOVE_LAYER_TOOLTIP)
+        self.clicked.connect(self.remove_layer)
+
+    def remove_layer(self, index: Optional[QModelIndex] = None) -> bool:
+        """Remove the layer, with the safeguards of the native QGIS command.
+
+        Connected to ``QgsLayerTreeViewIndicator.clicked(QModelIndex)``: the
+        index is the clicked row of the layers panel. The layer is not
+        removed blindly: required layers, unsaved edits, running tasks and
+        the "Remove legend entries?" confirmation are handled exactly as by
+        QGIS' own "Remove Layer" command (see core/layer_removal.py).
+
+        :return: True when the layer was removed, False when it was kept.
+        """
+        return remove_layer_with_safeguards(self.layer_id, index)

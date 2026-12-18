@@ -48,7 +48,9 @@ def plugin_indicators(view, layer_id: str) -> list:
     Other indicators (QGIS' own: embedded, filter, editing...) are ignored:
     only the ones created by the plugin are counted.
     """
-    from remove_layer_shortcut.remove_layer_shortcut import RemoveLayerShortcutIndicator
+    from remove_layer_shortcut.gui.layer_tree_indicator import (
+        RemoveLayerShortcutIndicator,
+    )
 
     node = QgsProject.instance().layerTreeRoot().findLayer(layer_id)
     assert node is not None, f"no layer tree node for {layer_id}"
@@ -216,9 +218,32 @@ def test_class_factory_returns_plugin(qgis_iface, plugin_class) -> None:
     assert isinstance(instance, plugin_class)
 
 
-def test_init_gui_and_unload_on_empty_project(plugin_class, qgis_new_project) -> None:
+def test_no_translator_without_translation(
+    plugin_class, qgis_iface, qgis_new_project, monkeypatch
+) -> None:
+    """Without a .qm file for the language of QGIS, no translator is installed.
+
+    The plugin borrows its user-visible texts from QGIS: its own translation
+    files (resources/i18n/remove_layer_shortcut_<lang>.qm) are optional, and a
+    missing one must neither fail nor install an empty translator.
+    """
+    from qgis.core import QgsSettings
+
+    # A language for which the plugin will never ship a translation.
+    monkeypatch.setattr(
+        QgsSettings,
+        "value",
+        lambda self, key, *args, **kwargs: "xx_XX",
+    )
+    instance = plugin_class(qgis_iface)
+    assert instance.translator is None
+
+
+def test_init_gui_and_unload_on_empty_project(
+    plugin_class, qgis_iface, qgis_new_project
+) -> None:
     """Start and stop without any layer: no error, no indicator left."""
-    instance = plugin_class()
+    instance = plugin_class(qgis_iface)
     instance.initGui()
     assert instance.indicators == {}
     instance.unload()
@@ -226,12 +251,12 @@ def test_init_gui_and_unload_on_empty_project(plugin_class, qgis_new_project) ->
 
 
 def test_indicator_added_to_existing_layers(
-    plugin_class, memory_layer, layer_tree_view, qgis_new_project
+    plugin_class, qgis_iface, memory_layer, layer_tree_view, qgis_new_project
 ) -> None:
     """Layers already in the project when QGIS starts the plugin get one."""
     QgsProject.instance().addMapLayer(memory_layer)
 
-    instance = plugin_class()
+    instance = plugin_class(qgis_iface)
     instance.initGui()
     try:
         assert len(plugin_indicators(layer_tree_view, memory_layer.id())) == 1
@@ -295,12 +320,12 @@ def test_indicator_removed_with_layer(plugin, memory_layer) -> None:
 
 
 def test_unload_removes_indicators_and_signals(
-    plugin_class, memory_layer, layer_tree_view, qgis_new_project
+    plugin_class, qgis_iface, memory_layer, layer_tree_view, qgis_new_project
 ) -> None:
     """After unload, no indicator remains and new layers get none."""
     project = QgsProject.instance()
     project.addMapLayer(memory_layer)
-    instance = plugin_class()
+    instance = plugin_class(qgis_iface)
     instance.initGui()
 
     instance.unload()
@@ -370,7 +395,9 @@ def test_click_on_indicator_of_removed_layer_does_nothing(
     plugin_class, qgis_new_project, dialogs
 ) -> None:
     """An indicator whose layer is gone must not raise when clicked."""
-    from remove_layer_shortcut.remove_layer_shortcut import RemoveLayerShortcutIndicator
+    from remove_layer_shortcut.gui.layer_tree_indicator import (
+        RemoveLayerShortcutIndicator,
+    )
 
     indicator = RemoveLayerShortcutIndicator("no_such_layer_id")
     click(indicator)  # no exception expected

@@ -1,10 +1,40 @@
+#! python3  # noqa: E265
+
+"""Entry point of the Remove Layer Shortcut QGIS plugin.
+
+QGIS imports this package and calls :func:`classFactory` to build the plugin.
+Nothing from PyQGIS is imported at module level, so that the package can be
+imported without QGIS (unit tests, packaging tools).
+
+/***************************************************************************
+ *                                                                         *
+ *   This program is free software; you can redistribute it and/or modify  *
+ *   it under the terms of the GNU General Public License as published by  *
+ *   the Free Software Foundation; either version 2 of the License, or     *
+ *   (at your option) any later version.                                   *
+ *                                                                         *
+ ***************************************************************************/
+"""
+
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from qgis.gui import QgisInterface
 
 
-def classFactory(iface: "QgisInterface"):  # noqa N802
-    from .remove_layer_shortcut import RemoveLayerShortcut
+def classFactory(iface: "QgisInterface"):  # noqa: N802 - name imposed by QGIS
+    """Load the plugin class.
 
-    return RemoveLayerShortcut()
+    The import is done here, not at the top of the module, because the plugin
+    module needs PyQGIS and a running QgsApplication (it loads a theme icon at
+    import time).
+
+    :param iface: the QGIS interface instance, the hook through which the
+        plugin manipulates the QGIS application at run time.
+    :type iface: QgisInterface
+    :return: the plugin instance.
+    :rtype: RemoveLayerShortcutPlugin
+    """
+    from remove_layer_shortcut.plugin_main import RemoveLayerShortcutPlugin
+
+    return RemoveLayerShortcutPlugin(iface)

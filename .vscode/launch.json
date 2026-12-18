@@ -1,0 +1,41 @@
+{
+    // Debug configurations, taken over from the former
+    // remove_layer_shortcut.code-workspace when the project moved to the
+    // .vscode/ folder of the Oslandia QGIS plugin template.
+    "version": "0.2.0",
+    "configurations": [
+        {
+            // Attach to a QGIS started with a debugpy server listening on
+            // port 5678 (for instance with the "debugvs" plugin). The plugin
+            // folder of the repository is mapped to the installed copy.
+            "name": "QGIS debugpy",
+            "type": "debugpy",
+            "request": "attach",
+            "connect": {
+                "host": "localhost",
+                "port": 5678
+            },
+            "pathMappings": [
+                {
+                    "localRoot": "${workspaceFolder}/remove_layer_shortcut",
+                    "remoteRoot": "${env:APPDATA}/QGIS/QGIS3/profiles/default/python/plugins/remove_layer_shortcut"
+                }
+            ]
+        },
+        {
+            // Debug a test from the Testing panel, without coverage (the
+            // coverage tracer disables breakpoints).
+            "name": "Debug Tests",
+            "type": "debugpy",
+            "request": "launch",
+            "purpose": [
+                "debug-test"
+            ],
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "env": {
+                "PYTEST_ADDOPTS": "--no-cov"
+            }
+        }
+    ]
+}

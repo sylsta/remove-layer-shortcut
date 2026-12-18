@@ -1,45 +1,33 @@
-[tool.pytest.ini_options]
-addopts = "-v --strict-markers --tb=short"
-testpaths = ["tests"]
-python_files = ["test_*.py"]
-python_classes = ["Test*"]
-python_functions = ["test_*"]
-markers = [
-    "unit: Unit tests with mocked dependencies",
-    "integration: Integration tests requiring QGIS",
-    "slow: Slow running tests",
-]
-filterwarnings = [
-    "ignore::DeprecationWarning",
-    "ignore::PendingDeprecationWarning",
-]
-
-# Coverage of the plugin code only (not of the tests themselves). The unit
-# job measures what runs without QGIS, the QGIS jobs the rest.
-[tool.coverage.run]
-source = ["remove_layer_shortcut"]
-branch = true
+# Ruff configuration. Ruff cannot read setup.cfg, where the other tools of
+# the Oslandia QGIS plugin template (flake8, isort, pytest, coverage,
+# qgis-plugin-ci) are configured.
+#
+# Formatting is done by black (and ruff format, kept by the template, with
+# the same settings), the import order by isort: ruff only lints here, with
+# the same line length and target as black.
 
 [tool.ruff]
-target-version = "py39"
-line-length = 100
+target-version = "py310"
+line-length = 88
 
 [tool.ruff.lint]
 select = [
     "E", # pycodestyle errors
     "W", # pycodestyle warnings
     "F", # pyflakes
-    "I", # isort
-    "C", # flake8-comprehensions
+    "C", # flake8-comprehensions, mccabe
     "B", # flake8-bugbear
     "N", # pep8-naming
 ]
+ignore = [
+    # Line length: black wraps the code at 88 columns but leaves long strings
+    # and docstrings as they are; flake8 (setup.cfg) allows 100 columns.
+    "E501",
+]
+# Imports ("I") are sorted by isort (profile black), not by ruff: the two
+# disagree on some corner cases and would fight each other.
 
 unfixable = [
     "F401", # unused imports
     "F841", # unused variables
 ]
-
-[[tool.mypy.overrides]]
-module = ["qgis.*", "osgeo.*"]
-ignore_missing_imports = true

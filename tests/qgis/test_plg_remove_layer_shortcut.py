@@ -52,7 +52,11 @@ def plugin_indicators(view, layer_id: str) -> list:
 
     node = QgsProject.instance().layerTreeRoot().findLayer(layer_id)
     assert node is not None, f"no layer tree node for {layer_id}"
-    return [ind for ind in view.indicators(node) if isinstance(ind, RemoveLayerShortcutIndicator)]
+    return [
+        ind
+        for ind in view.indicators(node)
+        if isinstance(ind, RemoveLayerShortcutIndicator)
+    ]
 
 
 def click(indicator, index: QModelIndex | None = None) -> None:
@@ -124,7 +128,9 @@ def dialogs(monkeypatch) -> FakeDialogs:
         monkeypatch.setattr(
             QMessageBox,
             name,
-            lambda *args, _name=name, **kwargs: pytest.fail(f"unexpected QMessageBox.{_name}"),
+            lambda *args, _name=name, **kwargs: pytest.fail(
+                f"unexpected QMessageBox.{_name}"
+            ),
             raising=False,
         )
     return fake
@@ -233,7 +239,9 @@ def test_indicator_added_to_existing_layers(
         instance.unload()
 
 
-def test_indicator_added_to_layer_added_later(plugin, memory_layer, layer_tree_view) -> None:
+def test_indicator_added_to_layer_added_later(
+    plugin, memory_layer, layer_tree_view
+) -> None:
     """A layer added while the plugin runs gets exactly one indicator."""
     QgsProject.instance().addMapLayer(memory_layer)
 
@@ -250,7 +258,9 @@ def test_indicator_has_icon_and_tooltip(plugin, memory_layer) -> None:
     assert indicator.toolTip()
 
 
-def test_indicator_follows_layer_moved_in_tree(plugin, memory_layer, layer_tree_view) -> None:
+def test_indicator_follows_layer_moved_in_tree(
+    plugin, memory_layer, layer_tree_view
+) -> None:
     """Moving a layer into a group keeps its indicator.
 
     A move in the layer tree is a clone inserted at the new place followed by
@@ -424,7 +434,9 @@ def test_click_keeps_layer_with_unsaved_edits(plugin, memory_layer, dialogs) -> 
     assert memory_layer.name() in dialogs.calls[0][2]
 
 
-def test_click_saves_edits_then_removes(plugin, memory_layer, dialogs, no_confirmation) -> None:
+def test_click_saves_edits_then_removes(
+    plugin, memory_layer, dialogs, no_confirmation
+) -> None:
     """Answering "Save" commits the edits, then removes the layer."""
     project = QgsProject.instance()
     project.addMapLayer(memory_layer)
@@ -440,7 +452,9 @@ def test_click_saves_edits_then_removes(plugin, memory_layer, dialogs, no_confir
     assert project.mapLayer(layer_id) is None
 
 
-def test_click_discards_edits_then_removes(plugin, memory_layer, dialogs, no_confirmation) -> None:
+def test_click_discards_edits_then_removes(
+    plugin, memory_layer, dialogs, no_confirmation
+) -> None:
     """Answering "Discard" rolls the edits back, then removes the layer."""
     project = QgsProject.instance()
     project.addMapLayer(memory_layer)
@@ -471,7 +485,9 @@ def test_click_on_unmodified_layer_in_edit_mode(
     assert project.mapLayer(layer_id) is None
 
 
-def test_cancel_confirmation_after_save_keeps_layer(plugin, memory_layer, dialogs) -> None:
+def test_cancel_confirmation_after_save_keeps_layer(
+    plugin, memory_layer, dialogs
+) -> None:
     """The order is QGIS': edits are handled before the confirmation.
 
     Saving, then cancelling the confirmation, keeps the layer with its
@@ -503,7 +519,9 @@ def test_buffered_transaction_group_names_all_modified_layers(
     project = QgsProject.instance()
     project.setTransactionMode(Qgis.TransactionMode.BufferedGroups)
     try:
-        other = QgsVectorLayer("Point?crs=EPSG:4326&field=name:string", "other", "memory")
+        other = QgsVectorLayer(
+            "Point?crs=EPSG:4326&field=name:string", "other", "memory"
+        )
         project.addMapLayers([memory_layer, other])
         assert project.startEditing(memory_layer)
         assert memory_layer.addFeature(QgsFeature(memory_layer.fields()))
@@ -545,7 +563,9 @@ def wait_for(predicate, timeout: float = 10.0) -> None:
         time.sleep(0.01)
 
 
-def test_click_keeps_layer_used_by_task(plugin, memory_layer, dialogs, no_confirmation) -> None:
+def test_click_keeps_layer_used_by_task(
+    plugin, memory_layer, dialogs, no_confirmation
+) -> None:
     """A layer used by a task of the task manager is refused, like in QGIS."""
     project = QgsProject.instance()
     project.addMapLayer(memory_layer)
@@ -588,7 +608,9 @@ def test_click_asks_confirmation(plugin, memory_layer, ask_to_delete, dialogs) -
     assert dialogs.titles() == ["Remove layers and groups"]
 
 
-def test_confirmation_is_asked_by_default(plugin, memory_layer, ask_to_delete, dialogs) -> None:
+def test_confirmation_is_asked_by_default(
+    plugin, memory_layer, ask_to_delete, dialogs
+) -> None:
     """QGIS asks when the setting was never set (its default is true)."""
     QgsSettings().remove(ASK_KEY)
     project = QgsProject.instance()
@@ -613,7 +635,9 @@ def test_click_removes_after_ok(plugin, memory_layer, ask_to_delete, dialogs) ->
     assert project.mapLayer(layer_id) is None
 
 
-def test_shift_skips_confirmation(plugin, memory_layer, ask_to_delete, dialogs, shift_key) -> None:
+def test_shift_skips_confirmation(
+    plugin, memory_layer, ask_to_delete, dialogs, shift_key
+) -> None:
     """Holding Shift removes without asking, as in QGIS."""
     ask_to_delete(True)
     shift_key["held"] = True

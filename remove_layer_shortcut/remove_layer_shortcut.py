@@ -50,7 +50,9 @@ iface = cast(QgisInterface, iface)
 
 REMOVE_LAYER_ICON = QgsApplication.getThemeIcon("mActionRemoveLayer.svg")
 # Aim to borrow translation from qgis core
-REMOVE_LAYER_TOOLTIP = QCoreApplication.translate("QgsMapToolIdentifyAction", "Remove Layer")
+REMOVE_LAYER_TOOLTIP = QCoreApplication.translate(
+    "QgsMapToolIdentifyAction", "Remove Layer"
+)
 
 
 class RemoveLayerShortcut(QObject):
@@ -60,7 +62,9 @@ class RemoveLayerShortcut(QObject):
         # print version number in console
         config = ConfigParser()
         config.read(f"{os.path.dirname(__file__)}/metadata.txt")
-        print(f"{config.get('general', 'name')} {config.get('general', 'version')} loaded")
+        print(
+            f"{config.get('general', 'name')} {config.get('general', 'version')} loaded"
+        )
 
     def initGui(self) -> None:  # noqa N802
         project = QgsProject.instance()

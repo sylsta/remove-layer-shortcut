@@ -1,0 +1,9 @@
+# Packaging dependencies
+# ----------------------
+#
+# qgis-plugin-ci builds the zip of the plugin (with the changelog of
+# CHANGELOG.md copied into metadata.txt) and publishes it on
+# plugins.qgis.org. Used by the GitLab "build:plugin" and "release" jobs and
+# by the GitHub publication workflow. Configured in setup.cfg.
+
+qgis-plugin-ci>=2.10,<3

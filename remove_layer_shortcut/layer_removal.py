@@ -167,7 +167,9 @@ class _WaitCursor:
 # ---------------------------------------------------------------------------
 
 
-def check_layer_is_removable(layer: QgsMapLayer, parent: Optional[QWidget] = None) -> bool:
+def check_layer_is_removable(
+    layer: QgsMapLayer, parent: Optional[QWidget] = None
+) -> bool:
     """Refuse a layer that the project marks as required.
 
     Same test and same warning as QgisApp::removeLayer(): a layer without the
@@ -267,7 +269,9 @@ def _ask_save_discard_cancel(question: str, parent: Optional[QWidget]) -> _Butto
     return QMessageBox.question(None, tr_qgis("Stop Editing"), question, buttons)
 
 
-def _stop_editing_vector_layer(vlayer: QgsVectorLayer, parent: Optional[QWidget]) -> bool:
+def _stop_editing_vector_layer(
+    vlayer: QgsVectorLayer, parent: Optional[QWidget]
+) -> bool:
     """Leave edit mode on a vector layer, asking about unsaved changes.
 
     Port of QgisApp::toggleEditingVectorLayer(vlayer, allowCancel=true) for a
@@ -294,9 +298,13 @@ def _stop_editing_vector_layer(vlayer: QgsVectorLayer, parent: Optional[QWidget]
         question = tr_qgis("Do you want to save the changes to layer %1?")
     else:
         if len(names) == 2:
-            layer_names = tr_qgis("%1 and %2").replace("%1", names[0]).replace("%2", names[1])
+            layer_names = (
+                tr_qgis("%1 and %2").replace("%1", names[0]).replace("%2", names[1])
+            )
         else:
-            layer_names = tr_qgis("%1, %2, …").replace("%1", names[0]).replace("%2", names[1])
+            layer_names = (
+                tr_qgis("%1, %2, …").replace("%1", names[0]).replace("%2", names[1])
+            )
         question = tr_qgis("Do you want to save the changes to layers %1?")
     question = question.replace("%1", layer_names)
 
@@ -310,7 +318,9 @@ def _stop_editing_vector_layer(vlayer: QgsVectorLayer, parent: Optional[QWidget]
             # Same report as QgisApp::commitError(): the in-memory changes
             # are kept, so that the user can fix the values and try again.
             errors = list(errors) or list(vlayer.commitErrors())
-            message = tr_qgis("Could not commit changes to layer %1").replace("%1", vlayer.name())
+            message = tr_qgis("Could not commit changes to layer %1").replace(
+                "%1", vlayer.name()
+            )
             details = tr_qgis("Errors: %1\n").replace("%1", "\n  ".join(errors))
             _push_message(
                 tr_qgis("Commit errors"),
@@ -327,7 +337,9 @@ def _stop_editing_vector_layer(vlayer: QgsVectorLayer, parent: Optional[QWidget]
         if not rolled_back:
             _push_message(
                 tr_qgis("Error"),
-                tr_qgis("Problems during roll back: '%1'").replace("%1", " / ".join(errors)),
+                tr_qgis("Problems during roll back: '%1'").replace(
+                    "%1", " / ".join(errors)
+                ),
                 Qgis.MessageLevel.Critical,
             )
             return False
@@ -346,7 +358,9 @@ def _stop_editing_mesh_layer(mlayer: QgsMeshLayer, parent: Optional[QWidget]) ->
     transform from the layer CRS to the map canvas CRS, as in QGIS.
     """
     transform = QgsCoordinateTransform(
-        mlayer.crs(), iface.mapCanvas().mapSettings().destinationCrs(), QgsProject.instance()
+        mlayer.crs(),
+        iface.mapCanvas().mapSettings().destinationCrs(),
+        QgsProject.instance(),
     )
 
     if not mlayer.isModified():
@@ -355,7 +369,9 @@ def _stop_editing_mesh_layer(mlayer: QgsMeshLayer, parent: Optional[QWidget]) ->
         mlayer.triggerRepaint()
         return True
 
-    question = tr_qgis("Do you want to save the changes to layer %1?").replace("%1", mlayer.name())
+    question = tr_qgis("Do you want to save the changes to layer %1?").replace(
+        "%1", mlayer.name()
+    )
     answer = _ask_save_discard_cancel(question, parent)
 
     if answer == _Button.Save:
@@ -365,7 +381,9 @@ def _stop_editing_mesh_layer(mlayer: QgsMeshLayer, parent: Optional[QWidget]) ->
         if not committed:
             _push_message(
                 tr_qgis("Mesh editing"),
-                tr_qgis('Unable to save editing for layer "%1"').replace("%1", mlayer.name()),
+                tr_qgis('Unable to save editing for layer "%1"').replace(
+                    "%1", mlayer.name()
+                ),
                 Qgis.MessageLevel.Warning,
             )
             return False
@@ -377,7 +395,9 @@ def _stop_editing_mesh_layer(mlayer: QgsMeshLayer, parent: Optional[QWidget]) ->
         mlayer.triggerRepaint()
         if not rolled_back:
             _push_message(
-                tr_qgis("Error"), tr_qgis("Problems during roll back"), Qgis.MessageLevel.Critical
+                tr_qgis("Error"),
+                tr_qgis("Problems during roll back"),
+                Qgis.MessageLevel.Critical,
             )
             return False
         return True
@@ -385,7 +405,9 @@ def _stop_editing_mesh_layer(mlayer: QgsMeshLayer, parent: Optional[QWidget]) ->
     return False
 
 
-def _stop_editing_point_cloud_layer(pclayer: QgsMapLayer, parent: Optional[QWidget]) -> bool:
+def _stop_editing_point_cloud_layer(
+    pclayer: QgsMapLayer, parent: Optional[QWidget]
+) -> bool:
     """Leave edit mode on a point cloud layer, asking about unsaved changes.
 
     Port of QgisApp::toggleEditingPointCloudLayer(pclayer, allowCancel=true)
@@ -398,7 +420,9 @@ def _stop_editing_point_cloud_layer(pclayer: QgsMapLayer, parent: Optional[QWidg
             pclayer.rollBack()
         return True
 
-    question = tr_qgis("Do you want to save the changes to layer %1?").replace("%1", pclayer.name())
+    question = tr_qgis("Do you want to save the changes to layer %1?").replace(
+        "%1", pclayer.name()
+    )
     answer = _ask_save_discard_cancel(question, parent)
 
     if answer == _Button.Save:
@@ -407,7 +431,9 @@ def _stop_editing_point_cloud_layer(pclayer: QgsMapLayer, parent: Optional[QWidg
         if not committed:
             _push_message(
                 tr_qgis("Stop editing"),
-                tr_qgis('Unable to save editing for layer "%1"').replace("%1", pclayer.name()),
+                tr_qgis('Unable to save editing for layer "%1"').replace(
+                    "%1", pclayer.name()
+                ),
                 Qgis.MessageLevel.Warning,
             )
             return False
@@ -418,7 +444,9 @@ def _stop_editing_point_cloud_layer(pclayer: QgsMapLayer, parent: Optional[QWidg
             rolled_back = pclayer.rollBack()
         if not rolled_back:
             _push_message(
-                tr_qgis("Error"), tr_qgis("Problems during roll back"), Qgis.MessageLevel.Critical
+                tr_qgis("Error"),
+                tr_qgis("Problems during roll back"),
+                Qgis.MessageLevel.Critical,
             )
             return False
         return True
@@ -426,7 +454,9 @@ def _stop_editing_point_cloud_layer(pclayer: QgsMapLayer, parent: Optional[QWidg
     return False
 
 
-def stop_editing_before_removal(layer: QgsMapLayer, parent: Optional[QWidget] = None) -> bool:
+def stop_editing_before_removal(
+    layer: QgsMapLayer, parent: Optional[QWidget] = None
+) -> bool:
     """Make sure that removing ``layer`` loses no edit.
 
     A layer that is not in edit mode needs nothing. A layer in edit mode is
@@ -482,7 +512,9 @@ def check_no_active_task(layer: QgsMapLayer, parent: Optional[QWidget] = None) -
     if not tasks:
         return True
 
-    descriptions = "\n".join(tr_qgis(" • %1").replace("%1", task.description()) for task in tasks)
+    descriptions = "\n".join(
+        tr_qgis(" • %1").replace("%1", task.description()) for task in tasks
+    )
     QMessageBox.warning(
         parent,
         tr_qgis("Active Tasks"),
@@ -526,7 +558,9 @@ def confirm_removal(entry_count: int = 1, parent: Optional[QWidget] = None) -> b
     if not ask or is_shift_held():
         return True
 
-    message = tr_qgis("Remove %n legend entries?", "number of legend items to remove", entry_count)
+    message = tr_qgis(
+        "Remove %n legend entries?", "number of legend items to remove", entry_count
+    )
     answer = QMessageBox.warning(
         parent,
         tr_qgis("Remove layers and groups"),
@@ -542,7 +576,9 @@ def confirm_removal(entry_count: int = 1, parent: Optional[QWidget] = None) -> b
 # ---------------------------------------------------------------------------
 
 
-def _layer_tree_node(layer_id: str, index: Optional[QModelIndex]) -> Optional[QgsLayerTreeLayer]:
+def _layer_tree_node(
+    layer_id: str, index: Optional[QModelIndex]
+) -> Optional[QgsLayerTreeLayer]:
     """Find the layer tree node to remove.
 
     The node of the clicked row is preferred (``index``, given by the
@@ -560,7 +596,9 @@ def _layer_tree_node(layer_id: str, index: Optional[QModelIndex]) -> Optional[Qg
     return QgsProject.instance().layerTreeRoot().findLayer(layer_id)
 
 
-def remove_layer_with_safeguards(layer_id: str, index: Optional[QModelIndex] = None) -> bool:
+def remove_layer_with_safeguards(
+    layer_id: str, index: Optional[QModelIndex] = None
+) -> bool:
     """Remove a layer the way the native "Remove Layer" command does.
 
     The safeguards run in the order of QgisApp::removeLayer(): required

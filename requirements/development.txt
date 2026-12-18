@@ -1,0 +1,33 @@
+# Development dependencies
+# ------------------------
+#
+# Tools for working on the plugin locally (from the Oslandia QGIS plugin
+# template, plus the debugger and the QGIS virtual environment creator that
+# the project already used). Install them in a virtual environment that sees
+# PyQGIS, for instance one made by qgis-venv-creator:
+#
+#   pip install qgis-venv-creator
+#   create-qgis-venv --venv-name .venv
+#   . .venv/bin/activate
+#   pip install -r requirements/development.txt -r requirements/testing.txt
+#   pre-commit install
+#
+# The linters and formatters themselves (black, isort, ruff, flake8) are
+# installed by pre-commit, at the versions pinned in .pre-commit-config.yaml;
+# the copies below are only for the IDE (format on save, live lint).
+
+black
+
+flake8-builtins>=3.1.0
+flake8-eradicate>=1.5
+flake8-isort>=7.0.0
+flake8-qgis>=2.1.0
+
+isort>=8.0.1
+pre-commit>=4.6.0,<5
+ruff
+
+# Debugging QGIS from VS Code (launch configuration "QGIS debugpy").
+debugpy
+# Creates a virtual environment that sees the PyQGIS of the installed QGIS.
+qgis-venv-creator

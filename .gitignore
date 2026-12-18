@@ -1,8 +1,47 @@
-.idea
-__pycache__
-/*.zip
-.venv
-.cache
+# Files that git must ignore. Based on the .gitignore of the Oslandia QGIS
+# plugin template, trimmed to what applies to this project.
+
+# Byte-compiled / optimized files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Distribution / packaging: zips built by qgis-plugin-ci or git archive
+build/
+dist/
+*.zip
+plugins.xml
+
+# Unit test / coverage reports (CI jobs and local runs)
+htmlcov/
+junit/
+coverage-reports/
 .coverage
-.pytest_cache
+.coverage.*
+.cache
+coverage.xml
+*.cover
+.pytest_cache/
+
+# Environments
+.env
+.venv
+env/
+venv/
+
+# IDE settings that are personal (the shared ones are in .vscode/)
+.idea
+
+# mkdocs documentation, built locally by "mkdocs build" or "mkdocs serve"
 /site
+
+# Linters
+.mypy_cache/
+.ruff_cache/
+dev_flake8_report.txt
+
+# -- CUSTOM ----
+qgis_plugin_templater_debug.json
+# Unlike the template, the compiled translations (*.qm) are NOT ignored: they
+# are committed next to their .ts sources (translations are managed by hand),
+# so that the zip and a plain copy of the repository both carry them.

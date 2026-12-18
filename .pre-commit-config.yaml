@@ -1,24 +1,99 @@
-# See https://pre-commit.com for more information
-# See https://pre-commit.com/hooks.html for more hooks
+# Git hooks of the project, from the Oslandia QGIS plugin template
+# (https://gitlab.com/Oslandia/qgis/template-qgis-plugin).
+#
+# Install them once in your clone, they then run on every commit:
+#
+#   pip install -r requirements/development.txt
+#   pre-commit install
+#
+# The GitLab "lint:pre-commit" job runs exactly these hooks on every file
+# (pre-commit run --all-files), and a failure blocks the mirror to GitHub,
+# hence the publication. The revisions are pinned: bump them on purpose
+# (pre-commit autoupdate), then check that "pre-commit run -a" still passes.
+#
+# Tools and their roles:
+#   * black (and ruff-format, same settings): code formatting, 88 columns;
+#   * isort (profile black): import order;
+#   * ruff-check: lint (rules in pyproject.toml);
+#   * flake8 + flake8-qgis: syntax errors and QGIS-specific rules (QGS1xx:
+#     no PyQt5/qgis._core imports, which break QGIS 4) on the plugin code.
+
+exclude: ".venv|__pycache__|tests/dev/|tests/fixtures/"
+
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v5.0.0
+    rev: v6.0.0
     hooks:
-      - id: trailing-whitespace
-      - id: end-of-file-fixer
+      - id: check-added-large-files
+        args:
+          - --maxkb=500
+      - id: check-case-conflict
+      - id: check-illegal-windows-names
+      - id: check-toml
+      - id: check-xml
       - id: check-yaml
         # mkdocs.yml uses the "!ENV" tag of MkDocs, unknown to a plain YAML
         # loader: --unsafe only checks its syntax instead of loading it.
         args: [--unsafe]
-      - id: check-added-large-files
-      - id: check-toml
-  - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v1.16.1
-    hooks:
-      - id: mypy
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.12.0
+      - id: detect-private-key
+      - id: end-of-file-fixer
+      - id: fix-byte-order-marker
+      - id: trailing-whitespace
+        args:
+          - --markdown-linebreak-ext=md
+
+  - repo: https://github.com/charliermarsh/ruff-pre-commit
+    rev: "v0.15.17"
     hooks:
       - id: ruff-check
-        args: [ --fix ]
+        args:
+          - --fix
+          - --target-version=py310
+        types_or:
+          - python
+          - pyi
       - id: ruff-format
+        args:
+          - --line-length=88
+          - --target-version=py310
+        types_or:
+          - python
+          - pyi
+
+  # take care, it could conflicts with ruff-format
+  - repo: https://github.com/psf/black-pre-commit-mirror
+    rev: 26.5.1
+    hooks:
+      - id: black
+        args:
+          - --target-version=py310
+
+  # Disabled until PyQt translation support f-strings
+  # - repo: https://github.com/asottile/pyupgrade
+  #   rev: v3.15.0
+  #   hooks:
+  #     - id: pyupgrade
+  #       args:
+  #         - "--py310-plus"
+
+  - repo: https://github.com/pycqa/isort
+    rev: 8.0.1
+    hooks:
+      - id: isort
+        args:
+          - --profile
+          - black
+          - --filter-files
+
+  - repo: https://github.com/pycqa/flake8
+    rev: 7.3.0
+    hooks:
+      - id: flake8
+        files: ^remove_layer_shortcut/.*\.py$
+        additional_dependencies:
+          - flake8-qgis
+        args:
+          [
+            "--config=setup.cfg",
+            "--select=E9,F63,F7,F82,QGS101,QGS102,QGS103,QGS104,QGS106",
+          ]

@@ -17,4 +17,3 @@ Change Log
     Read the Docs and checked by a strict "docs" job in the GitLab CI.
 * __1.0__ (2025-11-03):
   * First public release
-

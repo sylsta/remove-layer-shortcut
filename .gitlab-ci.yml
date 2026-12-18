@@ -1,6 +1,6 @@
 # GitLab CI of Remove Layer Shortcut (Huma-Num).
 #
-#   lint (ruff)                                           on every push
+#   lint (pre-commit: black, isort, ruff, flake8-qgis)    on every push
 #   unit tests (without QGIS)                             on every push
 #   QGIS tests (QGIS 3.34 and 3.44 / Qt5, 4.2 / Qt6)      on every push
 #   documentation (mkdocs build --strict, EN/FR)          on every push
@@ -38,18 +38,38 @@ default:
     paths:
       - .cache/pip
 
-# Ruff is the linter configured in pyproject.toml and .pre-commit-config.yaml.
-# A lint error fails the pipeline and therefore blocks the mirror to GitHub:
-# nothing that does not pass ruff can be published.
-lint:
+# Git hooks of .pre-commit-config.yaml (black, isort, ruff, flake8 with
+# flake8-qgis, file checks), run on every file, as in the "lint:git-hooks"
+# job of the Oslandia QGIS plugin template. Unlike the template, it runs on
+# every push (not only on merge requests) and blocks: a lint error fails the
+# pipeline and therefore blocks the mirror to GitHub, so nothing that does
+# not pass the hooks can be published. The hook versions are pinned in
+# .pre-commit-config.yaml, so a new release of a tool never breaks the
+# pipeline by itself.
+lint:pre-commit:
   stage: lint
-  image: python:3.12-slim
+  # Not the slim image: pre-commit needs git to fetch the hooks.
+  image: python:3.12
+  variables:
+    PRE_COMMIT_HOME: "$CI_PROJECT_DIR/.cache/pre-commit"
+  cache:
+    # The hook environments, keyed on the file that pins their versions.
+    - key:
+        files:
+          - .pre-commit-config.yaml
+      paths:
+        - .cache/pre-commit
+    - key: pip
+      paths:
+        - .cache/pip
+  before_script:
+    # The runner may clone as another user than the one running the script.
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
+    - pip install "pre-commit>=4.6.0,<5"
   script:
-    # Pinned like .pre-commit-config.yaml (ruff-pre-commit v0.12.0), so that
-    # a new ruff release never breaks the pipeline by itself.
-    - pip install "ruff==0.12.0"
-    - ruff check .
-    - ruff format --check .
+    # --show-diff-on-failure prints what a formatter would change, so that
+    # the fix can be read from the job log.
+    - pre-commit run --all-files --show-diff-on-failure
 
 # Tests that do not need QGIS (metadata.txt, package layout). pytest-qgis is
 # installed by requirements/testing.txt but disabled with "-p no:qgis": it
@@ -181,7 +201,7 @@ mirror:github:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   # The package job only exists for version tags: optional elsewhere.
   needs:
-    - lint
+    - lint:pre-commit
     - test:unit
     - test:qgis
     - docs

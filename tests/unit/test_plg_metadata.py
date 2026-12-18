@@ -228,3 +228,21 @@ def test_changelog_sections_are_readable_by_qgis_plugin_ci() -> None:
         assert not line.startswith("###"), f"sub-heading in CHANGELOG.md: {line}"
         if line.startswith("## ") and re.match(r"^## \d+\.\d+\.\d+", line):
             assert release_heading.match(line), f"malformed release heading: {line}"
+
+
+# ---------------------------------------------------------------------------
+# README.md: the version badge of plugins.qgis.org
+# ---------------------------------------------------------------------------
+
+
+def test_readme_version_badge_matches_metadata(metadata: ConfigParser) -> None:
+    """The plugins.qgis.org badge of README.md shows the version of metadata.txt.
+
+    The badge is static (shields.io has no plugins.qgis.org source): this test
+    makes sure it is updated with every version, since a X.Y.Z tag is only
+    packaged when it equals the version of metadata.txt (see PUBLISHING.md).
+    """
+    readme = (REPO_DIR / "README.md").read_text(encoding="utf-8")
+    match = re.search(r"img\.shields\.io/badge/plugins\.qgis\.org-([^-]+)-", readme)
+    assert match, "no plugins.qgis.org badge in README.md"
+    assert match.group(1) == metadata.get("general", "version")

@@ -1,12 +1,63 @@
-[![OSmAnd](https://img.shields.io/badge/OsmAnd-compatible-orange)](https://osmand.net/)
-[![QGIS Version](https://img.shields.io/badge/QGIS-3.x/4.x-green)](https://qgis.org)
-[![QGIS.org](https://img.shields.io/badge/QGIS.org-published-yellow)](https://plugins.qgis.org/plugins/OsmAnd_bridge/#plugin-versions)
-![license](https://img.shields.io/badge/License-GPL_v3.0-blue)
-![release](https://img.shields.io/badge/release-v1.0-purple.svg)
+# Remove Layer Shortcut - QGIS Plugin
 
-# Remove Layer Shortcut
-A very small plugin for removing layer from map canvas by adding convenient button directly in the layers panel.
+[![GitLab pipeline](https://gitlab.huma-num.fr/sthery/remove-layer-shortcut/badges/main/pipeline.svg)](https://gitlab.huma-num.fr/sthery/remove-layer-shortcut/-/pipelines?ref=main)
+[![Documentation](https://readthedocs.org/projects/remove-layer-shortcut/badge/?version=latest)](https://remove-layer-shortcut.readthedocs.io/)
+[![plugins.qgis.org](https://img.shields.io/badge/plugins.qgis.org-1.3-589632?logo=qgis&logoColor=white)](https://plugins.qgis.org/plugins/remove_layer_shortcut/)
+[![QGIS 3.34 → 4.99](https://img.shields.io/badge/QGIS-3.34_%E2%86%92_4.99_(Qt5_%7C_Qt6)-589632?logo=qgis&logoColor=white)](https://qgis.org)
+[![License: GPL v2+](https://img.shields.io/badge/license-GPL_v2%2B-blue)](LICENSE)
+[![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
+[![flake8](https://img.shields.io/badge/linter-flake8-green)](https://flake8.pycqa.org/)
+[![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&logoColor=white)](https://github.com/pre-commit/pre-commit)
 
-### Credits and acknowledgment
+A very small QGIS plugin that adds a **Remove Layer** button next to each layer
+of the **Layers** panel, to remove a layer from the project in one click.
 
-This plugin is directly inspired by the <a href=https://plugins.qgis.org/plugins/attributeshortcut/>‘Attribute Table Shortcut’</a> plugin created by Angus McBride and uses most of its code.
+The button applies the same safeguards as the native QGIS *Remove Layer*
+command: required layers are protected, unsaved edits are never lost, layers
+used by a running task are kept, and QGIS asks for confirmation if it is set to
+do so (hold <kbd>Shift</kbd> to skip it).
+
+- Compatible with QGIS 3.34 to 4.99 (Qt5 and Qt6).
+- Available in English and in French.
+- User documentation (English / French): <https://remove-layer-shortcut.readthedocs.io/>
+
+## Repositories
+
+The main repository is on GitLab Huma-Num:
+<https://gitlab.huma-num.fr/sthery/remove-layer-shortcut>, where issues and
+merge requests are welcome.
+
+<https://github.com/sylsta/remove-layer-shortcut> is a read-only mirror, updated
+by the GitLab CI: it publishes the plugin on plugins.qgis.org. Do not push or
+open pull requests there.
+
+## Development
+
+The repository follows the structure of the
+[Oslandia QGIS plugin template](https://gitlab.com/Oslandia/qgis/template-qgis-plugin):
+
+| Path | Content |
+| :--- | :------ |
+| `remove_layer_shortcut/` | The plugin, as installed in QGIS (`metadata.txt`, `plugin_main.py`, `core/`, `gui/`, `resources/`). |
+| `tests/unit/` | Tests without QGIS (metadata, changelog). |
+| `tests/qgis/` | Tests in QGIS 3.34, 3.44 (Qt5) and 4.2 (Qt6), run by the CI in the official QGIS Docker images. |
+| `docs/` | User documentation (MkDocs, English and French), published on Read the Docs. |
+| `scripts/` | Development scripts (translation profile). |
+| `requirements/` | Python dependencies of development, tests, documentation and packaging. |
+
+- [CONTRIBUTING.md](CONTRIBUTING.md): set up the development environment, code
+  style, tests, translations.
+- [PUBLISHING.md](PUBLISHING.md): release a new version.
+- [CHANGELOG.md](CHANGELOG.md): changes of each version.
+- [ROADMAP.md](ROADMAP.md): what comes next.
+
+## Credits and acknowledgment
+
+This plugin is directly inspired by the
+[Attribute Table Shortcut](https://plugins.qgis.org/plugins/attributeshortcut/)
+plugin created by Angus McBride and uses most of its code.
+
+## License
+
+Distributed under the terms of the GNU General Public License, version 2 or (at
+your option) any later version: see [LICENSE](LICENSE).

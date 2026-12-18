@@ -91,6 +91,9 @@ def test_french_translation_of_texts(metadata: ConfigParser) -> None:
     """The user-facing texts are translated in French (project i18n rule)."""
     assert metadata.get("general", "description[fr]").strip()
     assert metadata.get("general", "about[fr]").strip()
+    # The QGIS plugin manager also translates the tags (translatableAttributes
+    # of python/pyplugin_installer/installer_data.py, 3.34 and master).
+    assert metadata.get("general", "tags[fr]").strip()
 
 
 def test_version_is_valid(metadata: ConfigParser) -> None:

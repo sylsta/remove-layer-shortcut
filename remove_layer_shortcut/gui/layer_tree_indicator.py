@@ -51,12 +51,28 @@ from remove_layer_shortcut.core.layer_removal import remove_layer_with_safeguard
 # only imported once QGIS (or the test application) is started.
 REMOVE_LAYER_ICON = QgsApplication.getThemeIcon("mActionRemoveLayer.svg")
 
-# Borrow the translation of "Remove Layer" from QGIS itself (context
-# QgsMapToolIdentifyAction), so that the tooltip is translated in every
-# language QGIS is translated in, without any translation in the plugin.
-REMOVE_LAYER_TOOLTIP = QCoreApplication.translate(
-    "QgsMapToolIdentifyAction", "Remove Layer"
-)
+
+def remove_layer_tooltip() -> str:
+    """Return the tooltip of the indicator, in the language of QGIS.
+
+    The tooltip is a string of the plugin itself, translated by the plugin's
+    own translation files (resources/i18n/remove_layer_shortcut_<lang>.ts),
+    in the "RemoveLayerShortcut" context shared by every string of the
+    plugin. Up to version 1.3 it was borrowed from QGIS, as "Remove Layer"
+    in the "QgsMapToolIdentifyAction" context; but the French .ts files of
+    QGIS (i18n/qgis_fr.ts of the release-3_34, release-3_44, release-4_2 and
+    master branches, checked in December 2026) have no such message, so the
+    tooltip was never translated.
+
+    This is a function, called by each new indicator, and not a constant
+    computed at import time: this module is imported by plugin_main before
+    the plugin installs its translator, and a translation looked up at that
+    moment would always give the English text.
+
+    The context and the text are literal strings, so that pylupdate5
+    (QGIS 3) and pylupdate6 (QGIS 4) can extract them.
+    """
+    return QCoreApplication.translate("RemoveLayerShortcut", "Remove layer")
 
 
 class RemoveLayerShortcutIndicator(QgsLayerTreeViewIndicator):
@@ -77,7 +93,8 @@ class RemoveLayerShortcutIndicator(QgsLayerTreeViewIndicator):
         super().__init__()
         self.layer_id = layer_id
         self.setIcon(REMOVE_LAYER_ICON)
-        self.setToolTip(REMOVE_LAYER_TOOLTIP)
+        # Translated now, once the plugin's translator is installed.
+        self.setToolTip(remove_layer_tooltip())
         self.clicked.connect(self.remove_layer)
 
     def remove_layer(self, index: Optional[QModelIndex] = None) -> bool:

@@ -107,9 +107,22 @@ class RemoveLayerShortcutPlugin(QObject):
         default. At start-up QGIS writes the language it actually uses back
         into ``locale/userLocale``, whether the user overrode it or not
         (``main.cpp``, checked in the release-3_34 and master sources), so
-        this key is always the language of the QGIS interface. The texts that the plugin borrows from QGIS itself (tooltip,
-        dialogs of the native "Remove Layer" command) are translated by the
-        translator that QGIS installs: they need nothing here.
+        this key is always the language of the QGIS interface.
+
+        Two kinds of texts are shown by the plugin:
+
+        * its own strings (the tooltip of the indicator, the warning about a
+          layer type that cannot leave edit mode), in the
+          "RemoveLayerShortcut" translation context: they are translated by
+          the .qm file loaded here;
+        * the dialogs of the native "Remove Layer" command, which the plugin
+          reproduces with the very source strings of QGIS (context
+          "QgisApp"): they are translated by the translator that QGIS
+          installs itself, and need nothing here.
+
+        Only the first two letters of the locale are used ("fr" for "fr_FR",
+        "fr_CA", "fr_BE"...): the plugin ships one translation per language,
+        not per country.
 
         Unlike the template, the .qm file is looked up by the package's folder
         name: the template builds it from the plugin's title, lower-cased,

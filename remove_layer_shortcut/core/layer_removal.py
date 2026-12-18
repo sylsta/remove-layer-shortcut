@@ -483,14 +483,22 @@ def stop_editing_before_removal(
     # the user can leave edit mode first (saving or not), then retry.
     if not layer.isModified():
         return True
-    QMessageBox.warning(
-        parent,
-        tr_qgis("Stop Editing"),
-        QCoreApplication.translate(
-            "RemoveLayerShortcut",
-            "The layer {} has unsaved changes. Save or discard them, then retry.",
-        ).format(layer.name()),
+
+    # A string of the plugin itself (no QGIS equivalent), translated by the
+    # plugin's .ts/.qm files in the "RemoveLayerShortcut" context. "{}" is
+    # replaced by the layer name: translations must keep it.
+    #
+    # Formatting is frozen ("fmt: off") because black would add a trailing
+    # comma after the last argument (the call does not fit on one line), and
+    # pylupdate5 (QGIS 3 / Qt5) silently skips a translate() call that ends
+    # with a trailing comma: the string would never reach the .ts file.
+    # fmt: off
+    message = QCoreApplication.translate(
+        "RemoveLayerShortcut",
+        "The layer {} has unsaved changes. Save or discard them, then retry."
     )
+    # fmt: on
+    QMessageBox.warning(parent, tr_qgis("Stop Editing"), message.format(layer.name()))
     return False
 
 

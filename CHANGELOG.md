@@ -23,6 +23,8 @@ How to write this file (see also PUBLISHING.md):
 
 ## Unreleased
 
+- Added: French translation of the plugin's own strings (resources/i18n/remove_layer_shortcut_fr.ts and .qm), loaded for every French locale of QGIS; French tags in metadata.txt.
+- Fixed: the tooltip of the button was never translated: it was borrowed from a QGIS string that does not exist in the QGIS translations, and looked up before the plugin's translator was installed. It is now a string of the plugin ("Remove layer" / "Supprimer la couche"), translated when the button is created.
 - Changed: the plugin is distributed under the GNU GPL version 3 or later (GPL-3.0-or-later), stated in every source file, metadata.txt, the README and the documentation; the source headers said "version 2 or later" while LICENSE held the GPL version 3, and Attribute Table Shortcut, on which the plugin is based, is GPL version 3.
 - Fixed: the remove button now applies the same safeguards as the native QGIS "Remove Layer" command (QgisApp::removeLayer, QGIS 3.34 to 4.x): a layer marked as required by the project is refused; a layer in edit mode with unsaved changes asks to save or discard them, and Cancel keeps the layer and its edits (mesh and point cloud layers included); a layer used by a running task is refused; the "Remove legend entries?" confirmation is asked when QGIS is set to ask (qgis/askToDeleteLayers), unless Shift is held down.
 - Changed: the dialogs reuse the QGIS texts and their translations.

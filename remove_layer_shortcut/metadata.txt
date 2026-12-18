@@ -12,6 +12,7 @@ about[fr]=  Un petit plugin qui permet de supprimer une couche de la carte en un
             Distribué selon les termes de la licence publique générale GNU (GPL), version 3 ou (à votre choix) toute version ultérieure.
 icon=resources/images/mActionRemoveLayer.svg
 tags=remove,shortcut,layers,panel,button
+tags[fr]=supprimer,raccourci,couches,panneau,bouton
 
 # credits and contact
 author=Sylvain Théry - CNRS - UMR 5281 ART-Dev

@@ -224,9 +224,10 @@ def test_no_translator_without_translation(
 ) -> None:
     """Without a .qm file for the language of QGIS, no translator is installed.
 
-    The plugin borrows its user-visible texts from QGIS: its own translation
-    files (resources/i18n/remove_layer_shortcut_<lang>.qm) are optional, and a
-    missing one must neither fail nor install an empty translator.
+    The plugin's own translation files
+    (resources/i18n/remove_layer_shortcut_<lang>.qm) only exist for some
+    languages: a missing one must neither fail nor install an empty
+    translator, and the English source strings are then shown.
     """
     from qgis.core import QgsSettings
 
@@ -238,6 +239,83 @@ def test_no_translator_without_translation(
     )
     instance = plugin_class(qgis_iface)
     assert instance.translator is None
+
+
+@pytest.mark.parametrize("locale", ["fr_FR", "fr_CA", "fr"])
+def test_french_translation(
+    plugin_class, qgis_iface, qgis_new_project, monkeypatch, locale
+) -> None:
+    """With QGIS in French, the plugin's own strings are shown in French.
+
+    The translator is chosen from the first two letters of the QGIS locale
+    (locale/userLocale), so every French locale gets the French .qm file.
+    The tooltip is translated when the indicator is built, after the
+    translator is installed: a module-level translation would stay English.
+    """
+    from qgis.core import QgsSettings
+    from qgis.PyQt.QtCore import QCoreApplication
+
+    from remove_layer_shortcut.gui.layer_tree_indicator import (
+        RemoveLayerShortcutIndicator,
+    )
+
+    real_value = QgsSettings.value
+
+    def fake_value(self, key, *args, **kwargs):
+        # Only the language of QGIS is faked; every other setting is read.
+        if key == "locale/userLocale":
+            return locale
+        return real_value(self, key, *args, **kwargs)
+
+    monkeypatch.setattr(QgsSettings, "value", fake_value)
+    instance = plugin_class(qgis_iface)
+    try:
+        assert instance.translator is not None
+        assert RemoveLayerShortcutIndicator("any id").toolTip() == (
+            "Supprimer la couche"
+        )
+        message = QCoreApplication.translate(
+            "RemoveLayerShortcut",
+            "The layer {} has unsaved changes. Save or discard them, then retry.",
+        )
+        assert message.format("roads") == (
+            "La couche roads contient des modifications non enregistrées. "
+            "Enregistrez-les ou abandonnez-les, puis réessayez."
+        )
+    finally:
+        # Uninstall the translator, as unload() does (initGui() was not
+        # called, so unload() itself would find no signal to disconnect):
+        # the next tests must see the English strings.
+        QCoreApplication.removeTranslator(instance.translator)
+    assert RemoveLayerShortcutIndicator("any id").toolTip() == "Remove layer"
+
+
+def test_unload_removes_translator(
+    plugin_class, qgis_iface, qgis_new_project, monkeypatch
+) -> None:
+    """A disabled plugin leaves no translator behind in QGIS."""
+    from qgis.core import QgsSettings
+
+    from remove_layer_shortcut.gui.layer_tree_indicator import (
+        RemoveLayerShortcutIndicator,
+    )
+
+    real_value = QgsSettings.value
+    monkeypatch.setattr(
+        QgsSettings,
+        "value",
+        lambda self, key, *args, **kwargs: (
+            "fr_FR"
+            if key == "locale/userLocale"
+            else real_value(self, key, *args, **kwargs)
+        ),
+    )
+    instance = plugin_class(qgis_iface)
+    instance.initGui()
+    assert instance.translator is not None
+    instance.unload()
+    assert instance.translator is None
+    assert RemoveLayerShortcutIndicator("any id").toolTip() == "Remove layer"
 
 
 def test_init_gui_and_unload_on_empty_project(
@@ -281,7 +359,8 @@ def test_indicator_has_icon_and_tooltip(plugin, memory_layer) -> None:
 
     indicator = plugin.indicators[memory_layer.id()]
     assert not indicator.icon().isNull()
-    assert indicator.toolTip()
+    # English source string: the tests run without the French translator.
+    assert indicator.toolTip() == "Remove layer"
 
 
 def test_indicator_follows_layer_moved_in_tree(

@@ -42,7 +42,7 @@ The repository follows the structure of the
 | `tests/unit/` | Tests without QGIS (metadata, changelog). |
 | `tests/qgis/` | Tests in QGIS 3.34, 3.44 (Qt5) and 4.2 (Qt6), run by the CI in the official QGIS Docker images. |
 | `docs/` | User documentation (MkDocs, English and French), published on Read the Docs. |
-| `scripts/` | Development scripts (translation profile). |
+| `scripts/` | Development scripts (translation profile, check of the texts translated by QGIS). |
 | `requirements/` | Python dependencies of development, tests, documentation and packaging. |
 
 - [CONTRIBUTING.md](CONTRIBUTING.md): set up the development environment, code

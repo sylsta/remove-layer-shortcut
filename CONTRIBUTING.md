@@ -128,9 +128,28 @@ fixed, so that the marker is removed.
 
 ## Translations
 
-The plugin's interface is translated by hand with the Qt tools; the compiled
-`.qm` files are committed next to their `.ts` sources in
-`remove_layer_shortcut/resources/i18n/`.
+The plugin shows two kinds of texts:
+
+- **its own strings** (the tooltip of the button, the warning about a layer
+  type that cannot leave edit mode), in the `RemoveLayerShortcut`
+  translation context. They are translated in
+  `remove_layer_shortcut/resources/i18n/remove_layer_shortcut_<lang>.ts`,
+  compiled by hand into the `.qm` file that the plugin loads; both files are
+  committed (no CI job compiles them);
+- **the dialogs of the native "Remove Layer" command**, reproduced with the
+  very source strings of QGIS (`tr_qgis()` in `core/layer_removal.py`,
+  `QgisApp` context): QGIS translates them itself, in every language it is
+  translated in. Never translate them in the plugin's `.ts` files.
+
+Write a new string of the plugin as
+`QCoreApplication.translate("RemoveLayerShortcut", "Text")`, with literal
+arguments (pylupdate cannot read a variable) and **no trailing comma after the
+last argument**: pylupdate5 silently skips such a call. If black would add one
+because the call is too long, wrap it in `# fmt: off` / `# fmt: on` (see
+`core/layer_removal.py`). Use `{}` placeholders and `str.format()` after the
+translation, never an f-string.
+
+To update a translation:
 
 1. After adding, renaming or removing a module, update the translation
    profile:
@@ -139,13 +158,56 @@ The plugin's interface is translated by hand with the Qt tools; the compiled
     python scripts/generate_translation_profile.py
     ```
 
-1. Extract the strings into the `.ts` files (`pylupdate5` with QGIS 3,
-   `pylupdate6` with QGIS 4), translate them with Qt Linguist, then compile
-   them with `lrelease`.
+1. Extract the strings into the `.ts` files, with pylupdate5 (PyQt5,
+   `pyqt5-dev-tools` on Debian/Ubuntu), which reads the profile:
 
-Most user-visible texts are borrowed from QGIS itself (same strings, same
-translation contexts as the native "Remove Layer" command): they are
-translated in every language of QGIS and need no work here.
+    ```sh
+    cd remove_layer_shortcut/resources/i18n
+    pylupdate5 -noobsolete plugin_translation.pro
+    ```
+
+    pylupdate6 (PyQt6) does not read `.pro` files; give it the modules
+    instead (same result):
+
+    ```sh
+    cd remove_layer_shortcut
+    pylupdate6 --no-obsolete --ts resources/i18n/remove_layer_shortcut_fr.ts \
+        core gui plugin_main.py
+    ```
+
+1. Translate the new strings with Qt Linguist (`linguist`), or by hand in the
+   XML: fill `<translation>` and remove its `type="unfinished"` attribute.
+   Keep the `{}` placeholders.
+1. Compile the `.qm` file with lrelease (`qttools5-dev-tools` on
+   Debian/Ubuntu; a `.qm` file built by Qt 5 is read by Qt 6 too):
+
+    ```sh
+    lrelease remove_layer_shortcut/resources/i18n/remove_layer_shortcut_fr.ts
+    ```
+
+1. Commit the `.ts` and the `.qm` files together. The unit tests
+   (`tests/unit/test_plg_i18n.py`) fail if a string of the code is missing
+   from a `.ts` file, is untranslated, loses a placeholder, or if the `.qm`
+   file does not hold the translations of its `.ts` file.
+
+To add a language, add its code to `LANGUAGES` in
+`scripts/generate_translation_profile.py` and in `tests/unit/test_plg_i18n.py`,
+then follow the steps above; also add `description[<lang>]`, `about[<lang>]`
+and `tags[<lang>]` to `metadata.txt` (the QGIS plugin manager shows them).
+
+To check that the texts borrowed from QGIS are still translated by QGIS in
+every supported version (for instance after a QGIS release, or after
+touching a `tr_qgis()` string), run:
+
+```sh
+python scripts/check_qgis_translations.py              # French
+python scripts/check_qgis_translations.py --language de
+```
+
+It downloads `i18n/qgis_<lang>.ts` of the QGIS branches 3.34, 3.44, 4.2 and
+master and reports each string as `ok`, `UNFINISHED` or `MISSING`. "Stop
+editing" is expected to be missing in 3.34: point cloud editing, its only
+user, appeared in QGIS 3.42.
 
 ## Documentation
 

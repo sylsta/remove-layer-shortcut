@@ -23,7 +23,7 @@ site_url: !ENV [READTHEDOCS_CANONICAL_URL, ""]
 repo_url: https://gitlab.huma-num.fr/sthery/remove-layer-shortcut
 repo_name: sthery/remove-layer-shortcut
 edit_uri: -/edit/main/docs/
-copyright: Copyright &copy; 2025-2026 Sylvain Théry - CNRS - UMR 5281 ART-Dev - GPL v2+
+copyright: Copyright &copy; 2025-2026 Sylvain Théry - CNRS - UMR 5281 ART-Dev - GPL v3+
 
 docs_dir: docs
 

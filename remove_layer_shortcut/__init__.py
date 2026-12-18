@@ -1,4 +1,5 @@
 #! python3  # noqa: E265
+# SPDX-License-Identifier: GPL-3.0-or-later
 
 """Entry point of the Remove Layer Shortcut QGIS plugin.
 
@@ -10,7 +11,7 @@ imported without QGIS (unit tests, packaging tools).
  *                                                                         *
  *   This program is free software; you can redistribute it and/or modify  *
  *   it under the terms of the GNU General Public License as published by  *
- *   the Free Software Foundation; either version 2 of the License, or     *
+ *   the Free Software Foundation; either version 3 of the License, or     *
  *   (at your option) any later version.                                   *
  *                                                                         *
  ***************************************************************************/

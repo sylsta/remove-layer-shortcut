@@ -1,4 +1,5 @@
 #! python3  # noqa: E265
+# SPDX-License-Identifier: GPL-3.0-or-later
 
 """Generate the Qt translation profile (.pro) of the plugin.
 

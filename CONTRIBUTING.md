@@ -93,6 +93,10 @@ with the rest of the code:
 - static analysis: [flake8](https://flake8.pycqa.org/en/latest/) with
   [flake8-qgis](https://github.com/GispoCoding/flake8-qgis), and
   [ruff](https://docs.astral.sh/ruff/) (rules in `pyproject.toml`).
+- license: every Python file starts with the line
+  `# SPDX-License-Identifier: GPL-3.0-or-later` (after the shebang line, if
+  any). The plugin is distributed under the GNU GPL version 3 or later, and
+  a unit test checks that no file is left without this line.
 
 The configuration of these tools is in `setup.cfg` (flake8, isort, pytest,
 coverage, qgis-plugin-ci) and `pyproject.toml` (ruff).

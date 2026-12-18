@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Unit tests of the plugin metadata and package layout.
 
 These tests do not need QGIS: they read metadata.txt with configparser, as
@@ -246,3 +247,83 @@ def test_readme_version_badge_matches_metadata(metadata: ConfigParser) -> None:
     match = re.search(r"img\.shields\.io/badge/plugins\.qgis\.org-([^-]+)-", readme)
     assert match, "no plugins.qgis.org badge in README.md"
     assert match.group(1) == metadata.get("general", "version")
+
+
+# ---------------------------------------------------------------------------
+# License: GNU GPL version 3 or later, stated consistently everywhere
+# ---------------------------------------------------------------------------
+
+# SPDX identifier of the license of the plugin (https://spdx.org/licenses/).
+SPDX_LINE = "# SPDX-License-Identifier: GPL-3.0-or-later"
+
+
+def test_license_file_is_gpl_v3() -> None:
+    """LICENSE holds the text of the GNU GPL version 3.
+
+    "Or (at your option) any later version" is a statement of the source
+    files, not of the license text itself: the text shipped is the version 3
+    one, as recommended by the FSF ("How to Apply These Terms").
+    """
+    text = (REPO_DIR / "LICENSE").read_text(encoding="utf-8")
+    assert "GNU GENERAL PUBLIC LICENSE" in text
+    assert "Version 3, 29 June 2007" in text
+
+
+def test_about_license_is_gpl_v3_or_later() -> None:
+    """__about__ gives the SPDX identifier of the license."""
+    from remove_layer_shortcut import __about__
+
+    assert __about__.__license__ == "GPL-3.0-or-later"
+
+
+def test_every_python_file_has_the_spdx_line() -> None:
+    """Every Python file of the repository declares GPL-3.0-or-later.
+
+    The line must be within the first two lines of the file (the first one
+    may be a shebang or an encoding declaration), where license scanners
+    such as REUSE look for it.
+    """
+    missing = []
+    for path in sorted(REPO_DIR.glob("**/*.py")):
+        relative = path.relative_to(REPO_DIR)
+        # Only the files of the project: not virtual environments, caches
+        # or the built documentation that may lie in the working copy.
+        if relative.parts[0] not in ("remove_layer_shortcut", "scripts", "tests"):
+            continue
+        head = path.read_text(encoding="utf-8").splitlines()[:2]
+        if SPDX_LINE not in head:
+            missing.append(str(relative))
+    assert not missing, f"no '{SPDX_LINE}' line in: {missing}"
+
+
+def test_no_gpl_v2_left() -> None:
+    """No file still announces the former "version 2 or later" license."""
+    # The patterns are built from pieces, so that this very file, which
+    # must name them, does not match them.
+    patterns = ("either version " + "2 of the License", "GPL " + "v2")
+    stale = []
+    for path in sorted(REPO_DIR.glob("**/*")):
+        relative = path.relative_to(REPO_DIR)
+        if not path.is_file() or relative.parts[0] in (".git", "site", "public"):
+            continue
+        if path.suffix not in (".py", ".md", ".txt", ".yml", ".yaml", ".cfg"):
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if any(pattern in text for pattern in patterns):
+            stale.append(str(relative))
+    assert not stale, f"GPL version 2 still mentioned in: {stale}"
+
+
+def test_license_badge_and_docs_say_gpl_v3_or_later() -> None:
+    """The README badge, the README and the documentation agree."""
+    readme = (REPO_DIR / "README.md").read_text(encoding="utf-8")
+    assert "license-GPL_v3%2B" in readme
+    assert "version 3 or (at\nyour option) any later version" in readme
+    mkdocs = (REPO_DIR / "mkdocs.yml").read_text(encoding="utf-8")
+    assert "GPL v3+" in mkdocs
+    assert "version 3 or (at your option) any later version" in (
+        REPO_DIR / "docs" / "index.md"
+    ).read_text(encoding="utf-8").replace("\n", " ")
+    assert "version 3 ou (à votre choix) toute version ultérieure" in (
+        REPO_DIR / "docs" / "index.fr.md"
+    ).read_text(encoding="utf-8").replace("\n", " ")

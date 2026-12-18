@@ -1,4 +1,5 @@
 #! python3  # noqa: E265
+# SPDX-License-Identifier: GPL-3.0-or-later
 
 """Indicator showing the "Remove Layer" button in the layers panel.
 
@@ -14,13 +15,15 @@ See : https://plugins.qgis.org/plugins/attributeshortcut/
         begin                : 2025-11-03
         copyright            : 2025 by Sylvain Théry - UMR 5281 ART-Dev
         email                : sylvain.thery@cnrs.fr
+        based on             : Attribute Table Shortcut, by Angus McBride
+                               (GPL v3), https://github.com/angusmcb/attribute-shortcut
  ***************************************************************************/
 
 /***************************************************************************
  *                                                                         *
  *   This program is free software; you can redistribute it and/or modify  *
  *   it under the terms of the GNU General Public License as published by  *
- *   the Free Software Foundation; either version 2 of the License, or     *
+ *   the Free Software Foundation; either version 3 of the License, or     *
  *   (at your option) any later version.                                   *
  *                                                                         *
  ***************************************************************************/

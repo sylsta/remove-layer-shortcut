@@ -4,7 +4,7 @@
 [![Documentation](https://readthedocs.org/projects/remove-layer-shortcut/badge/?version=latest)](https://remove-layer-shortcut.readthedocs.io/)
 [![plugins.qgis.org](https://img.shields.io/badge/plugins.qgis.org-1.3-589632?logo=qgis&logoColor=white)](https://plugins.qgis.org/plugins/remove_layer_shortcut/)
 [![QGIS 3.34 → 4.99](https://img.shields.io/badge/QGIS-3.34_%E2%86%92_4.99_(Qt5_%7C_Qt6)-589632?logo=qgis&logoColor=white)](https://qgis.org)
-[![License: GPL v2+](https://img.shields.io/badge/license-GPL_v2%2B-blue)](LICENSE)
+[![License: GPL v3+](https://img.shields.io/badge/license-GPL_v3%2B-blue)](LICENSE)
 [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 [![flake8](https://img.shields.io/badge/linter-flake8-green)](https://flake8.pycqa.org/)
 [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&logoColor=white)](https://github.com/pre-commit/pre-commit)
@@ -59,5 +59,7 @@ plugin created by Angus McBride and uses most of its code.
 
 ## License
 
-Distributed under the terms of the GNU General Public License, version 2 or (at
-your option) any later version: see [LICENSE](LICENSE).
+Distributed under the terms of the GNU General Public License, version 3 or (at
+your option) any later version (SPDX identifier `GPL-3.0-or-later`): see
+[LICENSE](LICENSE). Attribute Table Shortcut, on which the plugin is based, is
+itself distributed under the GPL version 3.

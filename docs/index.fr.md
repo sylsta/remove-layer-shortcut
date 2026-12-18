@@ -21,3 +21,9 @@ confirmation s'il est configuré pour le faire.
 Ce plugin s'inspire directement du plugin
 [Attribute Table Shortcut](https://plugins.qgis.org/plugins/attributeshortcut/)
 créé par Angus McBride, dont il reprend la majeure partie du code.
+
+## Licence
+
+Remove Layer Shortcut est un logiciel libre, distribué selon les termes de la
+[licence publique générale GNU](https://www.gnu.org/licenses/gpl-3.0.fr.html)
+(GPL), version 3 ou (à votre choix) toute version ultérieure.

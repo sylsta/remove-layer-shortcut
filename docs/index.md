@@ -20,3 +20,9 @@ QGIS asks for confirmation if it is set to do so.
 This plugin is directly inspired by the
 [Attribute Table Shortcut](https://plugins.qgis.org/plugins/attributeshortcut/)
 plugin created by Angus McBride, and uses most of its code.
+
+## License
+
+Remove Layer Shortcut is free software, distributed under the terms of the
+[GNU General Public License](https://www.gnu.org/licenses/gpl-3.0.html),
+version 3 or (at your option) any later version.

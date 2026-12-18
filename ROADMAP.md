@@ -14,6 +14,8 @@ What is planned for Remove Layer Shortcut, in order. Done items move to
   [Oslandia QGIS plugin template](https://gitlab.com/Oslandia/qgis/template-qgis-plugin):
   package layout, tooling, packaging with qgis-plugin-ci, publication on
   plugins.qgis.org from the GitHub mirror.
+- License: GPL version 3 or later everywhere (source headers, `LICENSE`,
+  `metadata.txt`, README badge, documentation).
 
 ## Next
 
@@ -39,10 +41,3 @@ What is planned for Remove Layer Shortcut, in order. Done items move to
 - Consider the Qt6 compatibility checker of the Oslandia template
   (`pyqgis4-checker` image) as an extra lint job, in addition to the QGIS 4.2
   tests.
-
-## Open questions
-
-- License: the headers of the source files say "GPL version 2 or later",
-  while `LICENSE` holds the text of the GPL version 3. Both are compatible
-  (GPLv2+ code may be distributed under GPLv3), but the project should state
-  one choice clearly.

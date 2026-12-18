@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """QGIS tests of the Remove Layer Shortcut plugin.
 
 They run in the qgis/qgis Docker images (QGIS 3 / Qt5 and QGIS 4 / Qt6), with

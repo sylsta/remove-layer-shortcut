@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fixtures shared by the QGIS tests.
 
 pytest-qgis (https://pypi.org/project/pytest-qgis) provides:

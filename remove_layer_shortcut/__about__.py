@@ -1,4 +1,5 @@
 #! python3  # noqa: E265
+# SPDX-License-Identifier: GPL-3.0-or-later
 
 """Metadata about the plugin, read from ``metadata.txt``.
 
@@ -93,8 +94,12 @@ __icon_path__: Path = DIR_PLUGIN_ROOT.resolve() / __plugin_md__.get("general").g
 __keywords__: list = [
     t.strip() for t in __plugin_md__.get("general").get("tags", "").split(",")
 ]
-# License of the source code, as written in the header of every module.
-__license__: str = "GPLv2+"
+# License of the plugin, as an SPDX identifier (https://spdx.org/licenses/):
+# GNU GPL version 3 or (at your option) any later version. It is the
+# identifier written at the top of every Python module, and LICENSE holds
+# the text of the GPL version 3. The plugin is based on Attribute Table
+# Shortcut by Angus McBride, itself distributed under the GPL version 3.
+__license__: str = "GPL-3.0-or-later"
 __plugin_dependencies__ = [
     dep.strip()
     for dep in __plugin_md__.get("general").get("plugin_dependencies", "").split(",")

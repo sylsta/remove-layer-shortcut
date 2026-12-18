@@ -6,8 +6,10 @@ category=Plugins
 hasProcessingProvider=False
 about=  A very small plugin for removing layer from map canvas by adding convenient button directly in the layers panel.
         This plugin is directly inspired by the <a href='https://plugins.qgis.org/plugins/attributeshortcut/'>« Attribute Table Shortcut »</a> plugin created by Angus McBride and uses most of its code.
+        Distributed under the GNU General Public License, version 3 or (at your option) any later version.
 about[fr]=  Un petit plugin qui permet de supprimer une couche de la carte en un clic grâce à des boutons qui s'ajoutent  dans le panneau "couches".
             Ce plugin s'inspire directement du plugin <a href='https://plugins.qgis.org/plugins/attributeshortcut/'>« Attribute Table Shortcut »</a> créé par Angus McBride dont il reprend la majeure partie du code.
+            Distribué selon les termes de la licence publique générale GNU (GPL), version 3 ou (à votre choix) toute version ultérieure.
 icon=resources/images/mActionRemoveLayer.svg
 tags=remove,shortcut,layers,panel,button
 

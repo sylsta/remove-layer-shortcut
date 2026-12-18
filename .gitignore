@@ -1,3 +1,7 @@
 .idea
 __pycache__
 /*.zip
+.venv
+.cache
+.coverage
+.pytest_cache

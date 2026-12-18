@@ -14,6 +14,12 @@ filterwarnings = [
     "ignore::PendingDeprecationWarning",
 ]
 
+# Coverage of the plugin code only (not of the tests themselves). The unit
+# job measures what runs without QGIS, the QGIS jobs the rest.
+[tool.coverage.run]
+source = ["remove_layer_shortcut"]
+branch = true
+
 [tool.ruff]
 target-version = "py39"
 line-length = 100

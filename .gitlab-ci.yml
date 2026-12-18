@@ -1,6 +1,8 @@
 # GitLab CI of Remove Layer Shortcut (Huma-Num).
 #
 #   lint (ruff)                                           on every push
+#   unit tests (without QGIS)                             on every push
+#   QGIS tests (QGIS 3.34 and 3.44 / Qt5, 4.2 / Qt6)      on every push
 #   plugin zip                                            on version tags
 #   GitLab release                                        on version tags
 #   mirror to GitHub                                      on main and tags
@@ -11,9 +13,6 @@
 #
 # Jobs that will come with the migration to the Oslandia QGIS plugin
 # template, once their prerequisites exist in the repository:
-#   * test:unit and test:qgis (QGIS 3 / Qt5 and QGIS 4 / Qt6 images): the
-#     current tests/ were copied from "Attribute Table Shortcut" and import
-#     a module that does not exist here, so they cannot run yet;
 #   * docs (mkdocs/sphinx strict build, same as Read the Docs): there is no
 #     documentation source yet;
 #   * translations (lrelease of the .ts files into .qm) in the package job:
@@ -22,6 +21,7 @@
 
 stages:
   - lint
+  - test
   - package
   - release
   - mirror
@@ -51,6 +51,49 @@ lint:
     - pip install "ruff==0.12.0"
     - ruff check .
     - ruff format --check .
+
+# Tests that do not need QGIS (metadata.txt, package layout). pytest-qgis is
+# installed by requirements/testing.txt but disabled with "-p no:qgis": it
+# imports PyQGIS, which this plain Python image does not have.
+test:unit:
+  stage: test
+  image: python:3.12-slim
+  script:
+    - pip install -r requirements/testing.txt
+    - python -m pytest -p no:qgis tests/unit --cov --cov-report=term
+  coverage: '/TOTAL.*\s+(\d+%)$/'
+
+# Same QGIS tests in a QGIS 3 (Qt5) and a QGIS 4 (Qt6) image:
+#   * 3.34: oldest version supported by the plugin (Qt5);
+#   * 3.44: last QGIS 3 long-term release (Qt5);
+#   * 4.2:  QGIS 4 (Qt6).
+# The images are pinned to a minor version, so that a QGIS release never
+# changes the CI by surprise: update the tags here when a new release comes
+# out ("ltr", "stable" and "latest" move with each release).
+# Available tags: https://hub.docker.com/r/qgis/qgis/tags
+test:qgis:
+  stage: test
+  image: $QGIS_IMAGE
+  parallel:
+    matrix:
+      - QGIS_IMAGE:
+          - qgis/qgis:3.34   # QGIS 3, minimum supported version, Qt5
+          - qgis/qgis:3.44   # QGIS 3 long-term release, Qt5
+          - qgis/qgis:4.2    # QGIS 4, Qt6
+  variables:
+    # No display in the runner: Qt draws in memory.
+    QT_QPA_PLATFORM: offscreen
+  script:
+    # A virtual environment that still sees the system packages, where PyQGIS
+    # is installed. Installing into the system Python instead fails in the
+    # 3.34 image: pip cannot upgrade the pytest/pluggy shipped by Debian
+    # ("Cannot uninstall pluggy, RECORD file not found").
+    - python3 -m venv --system-site-packages .venv
+    - . .venv/bin/activate
+    - python3 -m pip install -r requirements/testing.txt
+    - python3 -c "from qgis.core import Qgis; from qgis.PyQt.QtCore import QT_VERSION_STR; print('QGIS', Qgis.version(), '/ Qt', QT_VERSION_STR)"
+    - python3 -m pytest tests/qgis -p no:cacheprovider --cov --cov-report=term -rxX
+  coverage: '/TOTAL.*\s+(\d+%)$/'
 
 package:
   stage: package
@@ -119,6 +162,8 @@ mirror:github:
   # The package job only exists for version tags: optional elsewhere.
   needs:
     - lint
+    - test:unit
+    - test:qgis
     - job: package
       optional: true
   # Only one mirror job at a time, so that a push on main immediately

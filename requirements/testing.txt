@@ -1,0 +1,14 @@
+# Testing dependencies
+# --------------------
+#
+# Installed by the test:unit job (plain Python image) and the test:qgis jobs
+# (qgis/qgis images, where PyQGIS comes from the system, not from pip).
+# Lower bounds only: the QGIS images ship different Python versions (3.10 in
+# the QGIS 3.34 image), so a strict pin would not resolve everywhere.
+
+packaging>=24.0
+pytest>=8.0
+pytest-cov>=5.0
+# Provides the qgis_app / qgis_iface / qgis_new_project fixtures. It is
+# disabled in the unit job with "-p no:qgis", since PyQGIS is absent there.
+pytest-qgis>=4.1

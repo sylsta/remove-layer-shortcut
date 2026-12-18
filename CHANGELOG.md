@@ -30,7 +30,7 @@ How to write this file (see also PUBLISHING.md):
 - Changed: the dialogs reuse the QGIS texts and their translations.
 - Changed: qgisMinimumVersion raised to 3.34, the oldest version tested by the CI (the safeguards use APIs added in QGIS 3.26).
 - Changed: the repository follows the structure of the [Oslandia QGIS plugin template](https://gitlab.com/Oslandia/qgis/template-qgis-plugin) (package layout, tooling, CI, packaging with qgis-plugin-ci).
-- Added: English/French user documentation skeleton (MkDocs), built on Read the Docs and checked by a strict "docs" job in the GitLab CI.
+- Added: English/French user documentation (MkDocs) on Read the Docs: installation, usage, safeguards with the dialogs of each check, FAQ, changelog and contributing; built with "mkdocs build --strict" by Read the Docs and by a "docs" job in the GitLab CI.
 - Added: unit tests, and QGIS tests run in QGIS 3.34, 3.44 (Qt5) and 4.2 (Qt6) by the GitLab CI.
 
 ## 1.3 - 2026-04-23

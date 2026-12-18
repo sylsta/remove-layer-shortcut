@@ -74,6 +74,10 @@ plugins:
             Home: Accueil
             Installation: Installation
             Usage: Utilisation
+            Safeguards: Garde-fous
+            FAQ: FAQ
+            Changelog: Historique des versions
+            Contributing: Contribuer
 
 # Navigation. Keys are the English titles; the French ones come from
 # nav_translations above.
@@ -81,6 +85,10 @@ nav:
   - Home: index.md
   - Installation: installation.md
   - Usage: usage.md
+  - Safeguards: safeguards.md
+  - FAQ: faq.md
+  - Changelog: changelog.md
+  - Contributing: contributing.md
 
 markdown_extensions:
   - admonition
@@ -88,6 +96,12 @@ markdown_extensions:
   # Keyboard keys such as ++shift++ (pymdown-extensions comes with
   # mkdocs-material).
   - pymdownx.keys
+  # Inclusion of CHANGELOG.md from the root of the repository into
+  # changelog.md / changelog.fr.md, so that the changelog is written once.
+  # check_paths: a missing file fails the build instead of being skipped.
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
   - toc:
       permalink: true
 

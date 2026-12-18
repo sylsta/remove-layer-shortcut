@@ -1,25 +1,42 @@
 # Remove Layer Shortcut
 
-**Remove Layer Shortcut** is a small QGIS plugin that adds a *Remove Layer*
+**Remove Layer Shortcut** is a small QGIS plugin that adds a *Remove layer*
 button next to each layer of the **Layers** panel, so that a layer can be
-removed from the project in one click.
+removed from the project in one click, without opening a menu.
 
-The removal applies the same safeguards as the native QGIS *Remove Layer*
-command: required layers are protected, unsaved edits are never lost, and
-QGIS asks for confirmation if it is set to do so.
+The removal is exactly as safe as the native QGIS *Remove Layer* command
+(<kbd>Ctrl</kbd>+<kbd>D</kbd>): required layers are protected, unsaved edits
+are never lost, layers used by a running task are kept, and QGIS asks for
+confirmation if it is set to do so. See [Safeguards](safeguards.md).
 
-- Compatible with QGIS 3.34 to 4.99 (Qt5 and Qt6).
+## At a glance
+
+- One button per layer, on the right of the layer name, with the icon of the
+  QGIS *Remove Layer* command.
+- Same checks and same dialogs as QGIS, in the language of QGIS.
+- Hold ++shift++ while clicking to skip the confirmation, as in QGIS.
+- Compatible with QGIS 3.34 to 4.99 (QGIS 3 with Qt5, QGIS 4 with Qt6),
+  on Windows, macOS and Linux.
 - Available in English and in French.
 
-!!! note
-    This documentation is a first skeleton: it will be completed in a later
-    version.
+## Where to go next
+
+| I want to…                                   | Read                              |
+| :------------------------------------------- | :-------------------------------- |
+| install, update or uninstall the plugin      | [Installation](installation.md)   |
+| learn how to use the button                  | [Usage](usage.md)                 |
+| know what is checked before a removal        | [Safeguards](safeguards.md)       |
+| find an answer to a common question          | [FAQ](faq.md)                     |
+| see what changed in each version             | [Changelog](changelog.md)         |
+| report a bug, translate or improve the code  | [Contributing](contributing.md)   |
 
 ## Credits
 
 This plugin is directly inspired by the
 [Attribute Table Shortcut](https://plugins.qgis.org/plugins/attributeshortcut/)
 plugin created by Angus McBride, and uses most of its code.
+
+It is developed by Sylvain Théry (CNRS, UMR 5281 ART-Dev).
 
 ## License
 

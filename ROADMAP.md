@@ -18,14 +18,15 @@ What is planned for Remove Layer Shortcut, in order. Done items move to
   (`.ts` and `.qm`), checked by unit and QGIS tests; the texts borrowed from
   QGIS are checked against the QGIS 3.34, 3.44, 4.2 and master translations
   (`scripts/check_qgis_translations.py`).
+- User documentation in English and French on Read the Docs: home,
+  installation, usage, safeguards, FAQ, changelog (included from
+  `CHANGELOG.md`) and contributing; the development details stay in
+  `CONTRIBUTING.md` and `PUBLISHING.md`, linked from the documentation.
 - License: GPL version 3 or later everywhere (source headers, `LICENSE`,
   `metadata.txt`, README badge, documentation).
 
 ## Next
 
-1. **User documentation**: complete the English and French pages on Read the
-   Docs (installation, usage, safeguards, FAQ), and the development pages of
-   the Oslandia template (environment, testing, packaging, translation).
 1. **First release with a three-part version** (`1.4.0`): follow
    [PUBLISHING.md](PUBLISHING.md); this also turns the expected failure of the
    `X.Y.Z` version test into a pass.

@@ -223,6 +223,14 @@ mkdocs serve
 The GitLab CI builds it with `mkdocs build --strict`: a dead link or a missing
 French page fails the pipeline.
 
+Every page exists in both languages: change the English and the French page
+together. The changelog page (`docs/changelog.md` and `docs/changelog.fr.md`)
+includes `CHANGELOG.md` at build time (`pymdownx.snippets`): never copy the
+changelog into `docs/`. Interface texts of QGIS quoted in the French pages
+(menus, options, dialogs) are taken word for word from the French
+translation of QGIS (`i18n/qgis_fr.ts` of the QGIS sources), not translated
+again.
+
 ## Changelog and releases
 
 Describe every user-visible change in [CHANGELOG.md](CHANGELOG.md), under

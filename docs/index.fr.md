@@ -2,25 +2,44 @@
 
 **Remove Layer Shortcut** est un petit plugin QGIS qui ajoute un bouton
 *Supprimer la couche* à côté de chaque couche du panneau **Couches**, pour
-retirer une couche du projet en un clic.
+retirer une couche du projet en un clic, sans passer par un menu.
 
-La suppression applique les mêmes garde-fous que la commande native
-*Supprimer la couche* de QGIS : les couches requises sont protégées, les
-modifications non enregistrées ne sont jamais perdues, et QGIS demande
-confirmation s'il est configuré pour le faire.
+La suppression est aussi sûre que la commande native *Supprimer la couche*
+de QGIS (<kbd>Ctrl</kbd>+<kbd>D</kbd>) : les couches requises sont protégées,
+les modifications non enregistrées ne sont jamais perdues, les couches
+utilisées par une tâche en cours sont conservées, et QGIS demande confirmation
+s'il est configuré pour le faire. Voir [Garde-fous](safeguards.md).
 
-- Compatible avec QGIS 3.34 à 4.99 (Qt5 et Qt6).
+## En bref
+
+- Un bouton par couche, à droite du nom de la couche, avec l'icône de la
+  commande *Supprimer la couche* de QGIS.
+- Les mêmes vérifications et les mêmes fenêtres que QGIS, dans la langue de
+  QGIS.
+- Maintenir ++shift++ enfoncée pendant le clic évite la confirmation, comme
+  dans QGIS.
+- Compatible avec QGIS 3.34 à 4.99 (QGIS 3 avec Qt5, QGIS 4 avec Qt6), sous
+  Windows, macOS et Linux.
 - Disponible en anglais et en français.
 
-!!! note
-    Cette documentation est un premier squelette : elle sera complétée dans
-    une prochaine version.
+## Par où continuer
+
+| Je veux…                                          | Lire                              |
+| :------------------------------------------------ | :-------------------------------- |
+| installer, mettre à jour ou désinstaller le plugin | [Installation](installation.md)   |
+| apprendre à utiliser le bouton                    | [Utilisation](usage.md)           |
+| savoir ce qui est vérifié avant une suppression   | [Garde-fous](safeguards.md)       |
+| trouver la réponse à une question courante        | [FAQ](faq.md)                     |
+| voir les changements de chaque version            | [Historique des versions](changelog.md) |
+| signaler un bogue, traduire ou améliorer le code  | [Contribuer](contributing.md)     |
 
 ## Remerciements
 
 Ce plugin s'inspire directement du plugin
 [Attribute Table Shortcut](https://plugins.qgis.org/plugins/attributeshortcut/)
 créé par Angus McBride, dont il reprend la majeure partie du code.
+
+Il est développé par Sylvain Théry (CNRS, UMR 5281 ART-Dev).
 
 ## Licence
 

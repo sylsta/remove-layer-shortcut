@@ -200,6 +200,10 @@ To update a translation:
    (`tests/unit/test_plg_i18n.py`) fail if a string of the code is missing
    from a `.ts` file, is untranslated, loses a placeholder, or if the `.qm`
    file does not hold the translations of its `.ts` file.
+   The GitLab job `test:translations` also compiles every `.ts` file again
+   with lrelease (Qt 5) and fails if the committed `.qm` file differs from
+   the result (byte comparison, then, if the bytes differ, comparison of the
+   two files converted back to `.ts` by lconvert).
 
 To add a language, add its code to `LANGUAGES` in
 `scripts/generate_translation_profile.py` and in `tests/unit/test_plg_i18n.py`,

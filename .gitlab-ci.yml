@@ -2,6 +2,7 @@
 #
 #   lint (pre-commit: black, isort, ruff, flake8-qgis)    on every push
 #   unit tests (without QGIS)                             on every push
+#   translations (.qm rebuilt from .ts with lrelease)     on every push
 #   QGIS tests (QGIS 3.34 and 3.44 / Qt5, 4.2 / Qt6)      on every push
 #   documentation (mkdocs build --strict, EN/FR)          on every push
 #   plugin zip (qgis-plugin-ci)                           on version tags
@@ -21,7 +22,9 @@
 #
 # Translations: the .qm files are compiled by hand and committed next to the
 # .ts files (remove_layer_shortcut/resources/i18n/), so the zip takes them
-# from git; no CI job compiles them.
+# from git; the package job never compiles them. The test:translations job
+# only checks that each committed .qm file is what lrelease builds from its
+# .ts file: it fails when a .ts file was changed without compiling it again.
 
 stages:
   - lint
@@ -86,6 +89,70 @@ test:unit:
     - pip install -r requirements/testing.txt
     - python -m pytest -p no:qgis tests/unit --cov --cov-report=term
   coverage: '/TOTAL.*\s+(\d+%)$/'
+
+# Check that every committed .qm file is up to date with its .ts file.
+#
+# The .qm files are compiled by hand (CONTRIBUTING.md, "Translations") and
+# committed, because the zip is built from the files tracked by git. A .ts
+# file changed without running lrelease again would ship a stale .qm file:
+# the new strings would silently stay in English. The unit test
+# test_qm_file_is_up_to_date only looks for each translation inside the .qm
+# bytes; this job compiles the .ts file again with the real lrelease.
+#
+# lrelease of Qt 5 (qttools5-dev-tools, the tool given in CONTRIBUTING.md:
+# a .qm file built by Qt 5 is read by Qt 6 too). The image is Debian 12,
+# whose Qt is 5.15.8; the committed files were built with Qt 5.15.13
+# (Ubuntu 24.04).
+#
+# Comparison method, in two steps:
+#   1. byte comparison (cmp) of the committed .qm file with the one that
+#      lrelease builds from the .ts file. lrelease writes no date nor path in
+#      a .qm file, and its output is the same for every Qt 5.15 release
+#      (checked: 5.15.13 rebuilds the committed file byte for byte), so this
+#      is the usual case;
+#   2. only if the bytes differ (another lrelease release could order or
+#      pack the hash table differently without changing a translation): both
+#      .qm files are converted back to .ts with lconvert, which lists the
+#      messages in a stable order, and the two texts are compared with diff.
+#      Same text: the .qm file holds exactly the translations of the .ts
+#      file, the job passes with a notice. Different text: the job fails and
+#      the diff shows which translations are stale.
+test:translations:
+  stage: test
+  image: debian:bookworm-slim
+  # No pip in this job.
+  cache: []
+  before_script:
+    - apt-get update -qq
+    - apt-get install -y -qq --no-install-recommends qttools5-dev-tools > /dev/null
+  script:
+    - export PATH="/usr/lib/qt5/bin:$PATH"
+    - lrelease -version
+    - |
+      status=0
+      for ts in "$PLUGIN_FOLDER"/resources/i18n/*.ts; do
+        qm="${ts%.ts}.qm"
+        built="/tmp/$(basename "$qm")"
+        if [ ! -f "$qm" ]; then
+          echo "MISSING: $qm (run lrelease $ts and commit the .qm file)"
+          status=1
+          continue
+        fi
+        lrelease -silent "$ts" -qm "$built"
+        if cmp -s "$qm" "$built"; then
+          echo "OK (identical bytes): $qm"
+          continue
+        fi
+        lconvert -i "$qm" -of ts -o /tmp/committed.ts
+        lconvert -i "$built" -of ts -o /tmp/rebuilt.ts
+        if diff -u /tmp/committed.ts /tmp/rebuilt.ts; then
+          echo "OK (same translations, other bytes): $qm"
+        else
+          echo "STALE: $qm differs from $ts (run lrelease $ts and commit the .qm file)"
+          status=1
+        fi
+      done
+      exit $status
 
 # Strict build of the user documentation (English and French), with the same
 # configuration and the same pinned versions as Read the Docs
@@ -222,6 +289,7 @@ mirror:github:
   needs:
     - lint:pre-commit
     - test:unit
+    - test:translations
     - test:qgis
     - docs
     - job: package

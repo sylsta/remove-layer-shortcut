@@ -24,10 +24,13 @@ See : https://plugins.qgis.org/plugins/attributeshortcut/
  *                                                                         *
  ***************************************************************************/
 """
+
 from __future__ import annotations
+
 import os
-from typing import cast
 from configparser import ConfigParser
+from typing import cast
+
 from qgis.core import (
     QgsApplication,
     QgsLayerTreeNode,
@@ -45,9 +48,7 @@ iface = cast(QgisInterface, iface)
 
 REMOVE_LAYER_ICON = QgsApplication.getThemeIcon("mActionRemoveLayer.svg")
 # Aim to borrow translation from qgis core
-REMOVE_LAYER_TOOLTIP = QCoreApplication.translate(
-    "QgsMapToolIdentifyAction", "Remove Layer"
-)
+REMOVE_LAYER_TOOLTIP = QCoreApplication.translate("QgsMapToolIdentifyAction", "Remove Layer")
 
 
 class RemoveLayerShortcut(QObject):
@@ -56,7 +57,7 @@ class RemoveLayerShortcut(QObject):
         self.indicators: dict[str, RemoveLayerShortcutIndicator] = {}
         # print version number in console
         config = ConfigParser()
-        config.read(f'{os.path.dirname(__file__)}/metadata.txt')
+        config.read(f"{os.path.dirname(__file__)}/metadata.txt")
         print(f"{config.get('general', 'name')} {config.get('general', 'version')} loaded")
 
     def initGui(self) -> None:  # noqa N802
@@ -128,7 +129,7 @@ class RemoveLayerShortcut(QObject):
     ) -> None:
         """Receive layer tree layers added and attach indicator to them if indicator exists."""
 
-        layer_tree_nodes = layer_tree.children()[indexFrom: indexTo + 1]
+        layer_tree_nodes = layer_tree.children()[indexFrom : indexTo + 1]
 
         for layer_tree_node in layer_tree_nodes:
             try:
@@ -150,7 +151,7 @@ class RemoveLayerShortcut(QObject):
         indexFrom: int,  # noqa: N803
         indexTo: int,  # noqa: N803
     ) -> None:
-        layer_tree_nodes = layer_tree.children()[indexFrom: indexTo + 1]
+        layer_tree_nodes = layer_tree.children()[indexFrom : indexTo + 1]
 
         for layer_tree_node in layer_tree_nodes:
             try:

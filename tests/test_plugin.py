@@ -1,7 +1,6 @@
 import pytest
-from qgis.core import QgsProject
-
 from attributeshortcut.plugin import AttributeShortcutIndicator, Plugin
+from qgis.core import QgsProject
 
 
 @pytest.fixture

@@ -1,6 +1,6 @@
 # GitLab CI of Remove Layer Shortcut (Huma-Num).
 #
-#   lint (ruff, non-blocking for now)                     on every push
+#   lint (ruff)                                           on every push
 #   plugin zip                                            on version tags
 #   GitLab release                                        on version tags
 #   mirror to GitHub                                      on main and tags
@@ -40,14 +40,11 @@ default:
       - .cache/pip
 
 # Ruff is the linter configured in pyproject.toml and .pre-commit-config.yaml.
-# The current code does not pass "ruff check" / "ruff format --check" yet
-# (import order and formatting only): the job reports the problems without
-# blocking the pipeline, so that the mirror to GitHub keeps working. Remove
-# allow_failure once the code has been reformatted.
+# A lint error fails the pipeline and therefore blocks the mirror to GitHub:
+# nothing that does not pass ruff can be published.
 lint:
   stage: lint
   image: python:3.12-slim
-  allow_failure: true
   script:
     # Pinned like .pre-commit-config.yaml (ruff-pre-commit v0.12.0), so that
     # a new ruff release never breaks the pipeline by itself.
@@ -119,8 +116,7 @@ mirror:github:
   rules:
     - if: $CI_COMMIT_TAG
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-  # The package job only exists for version tags: optional elsewhere. The
-  # lint job is allowed to fail, so it does not block the mirror for now.
+  # The package job only exists for version tags: optional elsewhere.
   needs:
     - lint
     - job: package

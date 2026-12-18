@@ -57,6 +57,23 @@ group: listening to the root is enough, and each signal concerns the given
 nodes only;
 * a layer about to be removed from the project loses its indicator, which is
   then deleted.
+
+Settings
+========
+
+The settings of the plugin (Settings > Options > Remove Layer Shortcut, see
+:mod:`remove_layer_shortcut.gui.dlg_settings`) say which rows get a button:
+layers, groups or both, and which layer types get none. The plugin reads
+them when it starts and again each time the Options dialog is closed with
+OK (:meth:`RemoveLayerShortcutPlugin.apply_settings`): every node of the
+tree then loses the indicator it should no longer have and gets the one it
+should have, at once. The indicator of a layer is created even when its row
+gets no button, so that changing the settings never needs to wait for the
+layer to be added again.
+
+The plugin also adds a "Remove Layer Shortcut" entry to the Plugins menu of
+QGIS, with "Settings" (opens the Options dialog on the plugin's page) and
+"Help" (opens the user documentation).
 """
 
 from __future__ import annotations
@@ -64,6 +81,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from qgis.core import (
+    QgsApplication,
     QgsLayerTreeGroup,
     QgsLayerTreeLayer,
     QgsLayerTreeNode,
@@ -79,11 +97,21 @@ from qgis.PyQt.QtCore import (
     QTranslator,
     pyqtSlot,
 )
+from qgis.PyQt.QtWidgets import QAction
 
 from remove_layer_shortcut.__about__ import DIR_PLUGIN_ROOT, __title__, __version__
+from remove_layer_shortcut.gui.dlg_settings import (
+    OPTIONS_PAGE_NAME,
+    PlgOptionsFactory,
+    open_documentation,
+)
 from remove_layer_shortcut.gui.layer_tree_indicator import (
     RemoveGroupShortcutIndicator,
     RemoveLayerShortcutIndicator,
+)
+from remove_layer_shortcut.toolbelt.preferences import (
+    PlgOptionsManager,
+    PlgSettingsStructure,
 )
 
 # Folder of the translations of the plugin: <name>_<language>.ts sources and
@@ -121,6 +149,13 @@ class RemoveLayerShortcutPlugin(QObject):
         # no translation for the language of QGIS.
         self.translator: QTranslator | None = None
         self._install_translator()
+        # Settings of the plugin, read again by apply_settings() when the
+        # user changes them.
+        self.settings: PlgSettingsStructure = PlgOptionsManager.get_plg_settings()
+        # Factory of the settings page and actions of the Plugins menu,
+        # created by initGui and removed by unload.
+        self.options_factory: PlgOptionsFactory | None = None
+        self.menu_actions: list[QAction] = []
 
         # Print the version in the QGIS Python console / standard output,
         # as the plugin always did: handy to know which version is loaded.
@@ -182,6 +217,12 @@ class RemoveLayerShortcutPlugin(QObject):
         root.addedChildren.connect(self.layer_tree_layer_added)
         root.willRemoveChildren.connect(self.layer_tree_layer_will_be_removed)
 
+        # Settings page in Settings > Options. The factory gives each page
+        # the apply_settings() callback, run when the dialog is closed with OK.
+        self.options_factory = PlgOptionsFactory(on_applied=self.apply_settings)
+        self.iface.registerOptionsWidgetFactory(self.options_factory)
+        self._add_menu_actions()
+
         # Layers already in the project (plugin enabled while a project is
         # open, or QGIS started with a project) get their indicator now.
         self.group_indicator = RemoveGroupShortcutIndicator()
@@ -209,6 +250,16 @@ class RemoveLayerShortcutPlugin(QObject):
             self.group_indicator.deleteLater()
             self.group_indicator = None
 
+        # Settings page and menu entries: QGIS keeps both until they are
+        # removed, even once the plugin is disabled.
+        if self.options_factory is not None:
+            self.iface.unregisterOptionsWidgetFactory(self.options_factory)
+            self.options_factory = None
+        for action in self.menu_actions:
+            self.iface.removePluginMenu(__title__, action)
+            action.deleteLater()
+        self.menu_actions = []
+
         # Uninstall the plugin's translator, so that a disabled (or reloaded)
         # plugin leaves no translator behind in QGIS.
         if self.translator is not None:
@@ -234,7 +285,9 @@ class RemoveLayerShortcutPlugin(QObject):
             # the indicator when the node is created.
             return
 
-        self.iface.layerTreeView().addIndicator(layer_tree_layer, indicator)
+        # Through _attach_indicator(), which applies the settings (buttons
+        # on layers, excluded layer types).
+        self._attach_indicator(layer_tree_layer)
 
     @pyqtSlot(str)
     def map_layer_will_be_removed(self, layer_id: str) -> None:
@@ -277,13 +330,21 @@ class RemoveLayerShortcutPlugin(QObject):
         project: :meth:`map_layer_added` attaches it then). A group node gets
         the shared group indicator. QgsLayerTreeView.addIndicator() ignores
         an indicator already attached to the node.
+
+        The settings come first: no indicator is attached to a layer node
+        when layers get no button or when the layer's type is excluded, nor
+        to a group node when groups get no button.
         """
         view = self.iface.layerTreeView()
         if isinstance(node, QgsLayerTreeLayer):
             indicator = self.indicators.get(node.layerId())
-            if indicator is not None:
+            if indicator is not None and self.settings.layer_has_button(node.layer()):
                 view.addIndicator(node, indicator)
-        elif isinstance(node, QgsLayerTreeGroup) and self.group_indicator is not None:
+        elif (
+            isinstance(node, QgsLayerTreeGroup)
+            and self.group_indicator is not None
+            and self.settings.groups_have_button
+        ):
             view.addIndicator(node, self.group_indicator)
 
     def _detach_indicator(self, node: QgsLayerTreeNode) -> None:
@@ -301,6 +362,50 @@ class RemoveLayerShortcutPlugin(QObject):
                 view.removeIndicator(node, indicator)
         elif isinstance(node, QgsLayerTreeGroup) and self.group_indicator is not None:
             view.removeIndicator(node, self.group_indicator)
+
+    def apply_settings(self) -> None:
+        """Read the settings again and update every row of the layers panel.
+
+        Called by the settings page once its settings are saved. Each node
+        of the tree loses the plugin's indicator, then gets it back if the
+        new settings give it a button: QgsLayerTreeView ignores the removal
+        of an indicator that is not attached, and redraws the rows whose
+        indicators changed.
+        """
+        self.settings = PlgOptionsManager.get_plg_settings()
+        for node in self._all_nodes(QgsProject.instance().layerTreeRoot()):
+            self._detach_indicator(node)
+            self._attach_indicator(node)
+
+    def _add_menu_actions(self) -> None:
+        """Add "Settings" and "Help" to the plugin's entry of the Plugins menu.
+
+        The texts are strings of the plugin, looked up now that its
+        translator is installed. The icons are those of QGIS' own settings
+        and help actions.
+        """
+        parent = self.iface.mainWindow()
+
+        action_settings = QAction(
+            QgsApplication.getThemeIcon("console/iconSettingsConsole.svg"),
+            QCoreApplication.translate("RemoveLayerShortcut", "Settings"),
+            parent,
+        )
+        # Opens Settings > Options directly on the plugin's page.
+        action_settings.triggered.connect(
+            lambda: self.iface.showOptionsDialog(parent, OPTIONS_PAGE_NAME)
+        )
+
+        action_help = QAction(
+            QgsApplication.getThemeIcon("mActionHelpContents.svg"),
+            QCoreApplication.translate("RemoveLayerShortcut", "Help"),
+            parent,
+        )
+        action_help.triggered.connect(lambda: open_documentation())
+
+        for action in (action_settings, action_help):
+            self.iface.addPluginToMenu(__title__, action)
+            self.menu_actions.append(action)
 
     @pyqtSlot(QgsLayerTreeNode, int, int)
     def layer_tree_layer_added(

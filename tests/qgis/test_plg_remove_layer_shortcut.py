@@ -171,6 +171,30 @@ def shift_key(monkeypatch) -> dict:
     return state
 
 
+@pytest.fixture(autouse=True)
+def plugin_settings():
+    """Start every test with the default settings of the plugin.
+
+    Yields a function that stores new settings, given as keyword arguments
+    (``plugin_settings(buttons_on="layers")``), before the plugin is started
+    or before ``apply_settings()``. The stored settings are removed after
+    the test, so that no test depends on another one.
+    """
+    from remove_layer_shortcut.toolbelt.preferences import PlgOptionsManager
+
+    PlgOptionsManager.reset()
+
+    def store(**values) -> None:
+        settings = PlgOptionsManager.get_plg_settings()
+        for key, value in values.items():
+            setattr(settings, key, value)
+        PlgOptionsManager.save_from_object(settings)
+
+    yield store
+
+    PlgOptionsManager.reset()
+
+
 @pytest.fixture
 def ask_to_delete():
     """Set qgis/askToDeleteLayers for a test, restored afterwards.
@@ -1674,3 +1698,316 @@ def test_group_layer_removed_with_group(
 
     assert project.mapLayer(group_layer_id) is None
     assert project.mapLayer(nested_groups["a"]) is None
+
+
+# ---------------------------------------------------------------------------
+# Settings: which rows get a button (Settings > Options > Remove Layer
+# Shortcut). Defaults: layers and groups, no excluded layer type.
+# ---------------------------------------------------------------------------
+
+
+def test_default_settings() -> None:
+    """Without stored settings, every layer and every group get a button."""
+    from remove_layer_shortcut.toolbelt.preferences import (
+        BUTTONS_ON_BOTH,
+        PlgOptionsManager,
+    )
+
+    settings = PlgOptionsManager.get_plg_settings()
+    assert settings.buttons_on == BUTTONS_ON_BOTH
+    assert settings.excluded_layer_type_names == set()
+    assert settings.layers_have_button and settings.groups_have_button
+
+
+def test_settings_round_trip(plugin_settings) -> None:
+    """Stored settings are read back as stored, in a canonical order."""
+    from remove_layer_shortcut.toolbelt.preferences import PlgOptionsManager
+
+    plugin_settings(buttons_on="layers", excluded_layer_types="Mesh,Raster")
+    settings = PlgOptionsManager.get_plg_settings()
+    assert settings.buttons_on == "layers"
+    assert settings.excluded_layer_types == "Raster,Mesh"
+    assert settings.excluded_layer_type_names == {"Raster", "Mesh"}
+    assert settings.layers_have_button and not settings.groups_have_button
+
+
+def test_invalid_stored_settings_fall_back_on_defaults(plugin_settings) -> None:
+    """A value written by hand or by a later version never breaks the plugin."""
+    from remove_layer_shortcut.toolbelt.preferences import PlgOptionsManager
+
+    plugin_settings(buttons_on="nowhere", excluded_layer_types="Raster,Hologram")
+    settings = PlgOptionsManager.get_plg_settings()
+    assert settings.buttons_on == "both"
+    assert settings.excluded_layer_types == "Raster"
+
+
+def test_layer_type_names(memory_layer, mesh_layer) -> None:
+    """Layer types are named after the members of Qgis.LayerType (Qt5 and Qt6)."""
+    from remove_layer_shortcut.toolbelt.preferences import (
+        EXCLUDABLE_LAYER_TYPES,
+        layer_type_name,
+    )
+
+    assert layer_type_name(memory_layer) == "Vector"
+    assert layer_type_name(mesh_layer) == "Mesh"
+    # Every excludable name exists in this version of QGIS (3.34 and later).
+    for name in EXCLUDABLE_LAYER_TYPES:
+        assert getattr(Qgis.LayerType, name, None) is not None, name
+
+
+def test_buttons_on_groups_only(
+    plugin_settings, plugin_class, qgis_iface, layer_tree_view, qgis_new_project
+) -> None:
+    """With "On groups only", layers get no button and groups keep theirs."""
+    plugin_settings(buttons_on="groups")
+    project = QgsProject.instance()
+    layer = new_layer("layer")
+    project.addMapLayer(layer)
+    group = project.layerTreeRoot().addGroup("group")
+    instance = plugin_class(qgis_iface)
+    instance.initGui()
+    try:
+        assert plugin_indicators(layer_tree_view, layer.id()) == []
+        assert len(group_indicators(instance, layer_tree_view, group)) == 1
+        # A layer added later gets no button either.
+        later = new_layer("later")
+        project.addMapLayer(later)
+        assert plugin_indicators(layer_tree_view, later.id()) == []
+    finally:
+        instance.unload()
+
+
+def test_buttons_on_layers_only(
+    plugin_settings, plugin_class, qgis_iface, layer_tree_view, qgis_new_project
+) -> None:
+    """With "On layers only", groups get no button and layers keep theirs."""
+    plugin_settings(buttons_on="layers")
+    project = QgsProject.instance()
+    layer = new_layer("layer")
+    project.addMapLayer(layer)
+    group = project.layerTreeRoot().addGroup("group")
+    instance = plugin_class(qgis_iface)
+    instance.initGui()
+    try:
+        assert len(plugin_indicators(layer_tree_view, layer.id())) == 1
+        assert group_indicators(instance, layer_tree_view, group) == []
+        # A group created later gets no button either.
+        later = project.layerTreeRoot().addGroup("later")
+        assert group_indicators(instance, layer_tree_view, later) == []
+    finally:
+        instance.unload()
+
+
+def test_excluded_layer_type_has_no_button(
+    plugin_settings,
+    plugin_class,
+    qgis_iface,
+    layer_tree_view,
+    qgis_new_project,
+    mesh_layer,
+) -> None:
+    """A layer of an excluded type gets no button; other types keep theirs."""
+    plugin_settings(excluded_layer_types="Vector")
+    project = QgsProject.instance()
+    instance = plugin_class(qgis_iface)
+    instance.initGui()
+    try:
+        vector = new_layer("vector")
+        project.addMapLayer(vector)
+        project.addMapLayer(mesh_layer)
+        assert plugin_indicators(layer_tree_view, vector.id()) == []
+        assert len(plugin_indicators(layer_tree_view, mesh_layer.id())) == 1
+    finally:
+        instance.unload()
+
+
+def test_excluded_layer_still_removed_with_its_group(
+    plugin_settings,
+    plugin_class,
+    qgis_iface,
+    layer_tree_view,
+    qgis_new_project,
+    nested_groups,
+    no_confirmation,
+) -> None:
+    """Excluding a type only hides its button: the group still removes it."""
+    plugin_settings(excluded_layer_types="Vector")
+    instance = plugin_class(qgis_iface)
+    instance.initGui()
+    try:
+        assert plugin_indicators(layer_tree_view, nested_groups["a"]) == []
+        click_group(instance, layer_tree_view, nested_groups["outer"])
+        assert QgsProject.instance().mapLayer(nested_groups["a"]) is None
+        assert QgsProject.instance().mapLayer(nested_groups["b"]) is None
+    finally:
+        instance.unload()
+
+
+def test_apply_settings_updates_the_panel_at_once(
+    plugin, plugin_settings, layer_tree_view, memory_layer
+) -> None:
+    """New settings add or remove the buttons without restarting the plugin."""
+    project = QgsProject.instance()
+    project.addMapLayer(memory_layer)
+    group = project.layerTreeRoot().addGroup("group")
+    assert len(plugin_indicators(layer_tree_view, memory_layer.id())) == 1
+    assert len(group_indicators(plugin, layer_tree_view, group)) == 1
+
+    plugin_settings(buttons_on="groups")
+    plugin.apply_settings()
+    assert plugin_indicators(layer_tree_view, memory_layer.id()) == []
+    assert len(group_indicators(plugin, layer_tree_view, group)) == 1
+
+    plugin_settings(buttons_on="layers")
+    plugin.apply_settings()
+    assert len(plugin_indicators(layer_tree_view, memory_layer.id())) == 1
+    assert group_indicators(plugin, layer_tree_view, group) == []
+
+    plugin_settings(buttons_on="both", excluded_layer_types="Vector")
+    plugin.apply_settings()
+    assert plugin_indicators(layer_tree_view, memory_layer.id()) == []
+    assert len(group_indicators(plugin, layer_tree_view, group)) == 1
+
+    plugin_settings(excluded_layer_types="")
+    plugin.apply_settings()
+    # Exactly one indicator again: never attached twice.
+    assert len(plugin_indicators(layer_tree_view, memory_layer.id())) == 1
+
+
+def test_settings_page_saves_on_apply(plugin_settings) -> None:
+    """The page shows the stored settings and saves the form on OK (apply)."""
+    from remove_layer_shortcut.gui.dlg_settings import (
+        OPTIONS_PAGE_NAME,
+        ConfigOptionsPage,
+    )
+    from remove_layer_shortcut.toolbelt.preferences import (
+        EXCLUDABLE_LAYER_TYPES,
+        PlgOptionsManager,
+    )
+
+    plugin_settings(buttons_on="layers", excluded_layer_types="Raster")
+    applied: list[bool] = []
+    page = ConfigOptionsPage(None, on_applied=lambda: applied.append(True))
+    try:
+        assert page.objectName() == OPTIONS_PAGE_NAME
+        assert set(page.layer_type_boxes) == set(EXCLUDABLE_LAYER_TYPES)
+        assert page.opt_buttons_layers.isChecked()
+        assert page.layer_type_boxes["Raster"].isChecked()
+        assert not page.layer_type_boxes["Mesh"].isChecked()
+
+        page.opt_buttons_groups.setChecked(True)
+        # The layer types do not matter without buttons on layers.
+        assert not page.grp_layer_types.isEnabled()
+        page.layer_type_boxes["Mesh"].setChecked(True)
+        page.apply()
+
+        settings = PlgOptionsManager.get_plg_settings()
+        assert settings.buttons_on == "groups"
+        assert settings.excluded_layer_type_names == {"Raster", "Mesh"}
+        assert applied == [True]
+    finally:
+        page.deleteLater()
+
+
+def test_settings_page_reset_waits_for_ok(plugin_settings) -> None:
+    """ "Reset" shows the defaults; they are saved only by apply (OK)."""
+    from remove_layer_shortcut.gui.dlg_settings import ConfigOptionsPage
+    from remove_layer_shortcut.toolbelt.preferences import PlgOptionsManager
+
+    plugin_settings(buttons_on="groups", excluded_layer_types="Raster")
+    page = ConfigOptionsPage(None)
+    try:
+        page.btn_reset.click()
+        assert page.opt_buttons_both.isChecked()
+        assert not any(box.isChecked() for box in page.layer_type_boxes.values())
+        # Not saved yet: Cancel would keep the stored settings.
+        assert PlgOptionsManager.get_plg_settings().buttons_on == "groups"
+        page.apply()
+        assert PlgOptionsManager.get_plg_settings().buttons_on == "both"
+    finally:
+        page.deleteLater()
+
+
+def test_options_factory_and_menu_registered_and_removed(
+    plugin_class, qgis_iface, monkeypatch, qgis_new_project
+) -> None:
+    """The settings page and the menu entries exist while the plugin runs."""
+    from remove_layer_shortcut.gui.dlg_settings import (
+        ConfigOptionsPage,
+        PlgOptionsFactory,
+    )
+
+    calls: list[tuple] = []
+    monkeypatch.setattr(
+        qgis_iface,
+        "registerOptionsWidgetFactory",
+        lambda factory: calls.append(("register", factory)),
+        raising=False,
+    )
+    monkeypatch.setattr(
+        qgis_iface,
+        "unregisterOptionsWidgetFactory",
+        lambda factory: calls.append(("unregister", factory)),
+        raising=False,
+    )
+    monkeypatch.setattr(
+        qgis_iface,
+        "addPluginToMenu",
+        lambda menu, action: calls.append(("add", menu, action.text())),
+        raising=False,
+    )
+    monkeypatch.setattr(
+        qgis_iface,
+        "removePluginMenu",
+        lambda menu, action: calls.append(("remove", menu, action.text())),
+        raising=False,
+    )
+
+    instance = plugin_class(qgis_iface)
+    instance.initGui()
+    factory = instance.options_factory
+    assert isinstance(factory, PlgOptionsFactory)
+    assert factory.title() == "Remove Layer Shortcut"
+    assert not factory.icon().isNull()
+    page = factory.createWidget(None)
+    assert isinstance(page, ConfigOptionsPage)
+    page.deleteLater()
+    instance.unload()
+
+    assert calls == [
+        ("register", factory),
+        ("add", "Remove Layer Shortcut", "Settings"),
+        ("add", "Remove Layer Shortcut", "Help"),
+        ("unregister", factory),
+        ("remove", "Remove Layer Shortcut", "Settings"),
+        ("remove", "Remove Layer Shortcut", "Help"),
+    ]
+    assert instance.options_factory is None
+    assert instance.menu_actions == []
+
+
+@pytest.mark.parametrize(
+    ("locale", "expected"),
+    [
+        ("en_US", "https://remove-layer-shortcut.readthedocs.io/en/latest/settings/"),
+        (
+            "fr_FR",
+            "https://remove-layer-shortcut.readthedocs.io/en/latest/fr/settings/",
+        ),
+    ],
+)
+def test_documentation_url_follows_the_language(locale: str, expected: str) -> None:
+    """The help opens the documentation in the language of QGIS."""
+    from remove_layer_shortcut.gui.dlg_settings import documentation_url
+
+    settings = QgsSettings()
+    had_value = settings.contains("locale/userLocale")
+    previous = settings.value("locale/userLocale")
+    settings.setValue("locale/userLocale", locale)
+    try:
+        assert documentation_url("settings/") == expected
+    finally:
+        if had_value:
+            settings.setValue("locale/userLocale", previous)
+        else:
+            settings.remove("locale/userLocale")

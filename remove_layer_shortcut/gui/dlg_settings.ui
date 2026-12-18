@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SPDX-License-Identifier: GPL-3.0-or-later
+
+  Settings page of the plugin, shown in Settings > Options of QGIS
+  (see dlg_settings.py). Edited with Qt Designer.
+
+  The form class is named "RemoveLayerShortcut", like the translation context
+  of every string of the plugin: the generated setupUi() translates the texts
+  of this form in that context, so that they live in the same .ts context as
+  the strings of the Python modules.
+
+  The check boxes of the layer types are created by dlg_settings.py, in
+  lay_layer_types, from the list of the excludable layer types.
+-->
+<ui version="4.0">
+ <class>RemoveLayerShortcut</class>
+ <widget class="QWidget" name="RemoveLayerShortcut">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>480</width>
+    <height>480</height>
+   </rect>
+  </property>
+  <layout class="QVBoxLayout" name="lay_main">
+   <item>
+    <widget class="QLabel" name="lbl_title">
+     <property name="text">
+      <string notr="true">Remove Layer Shortcut</string>
+     </property>
+     <property name="textFormat">
+      <enum>Qt::PlainText</enum>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="grp_buttons">
+     <property name="title">
+      <string>Remove buttons in the layers panel</string>
+     </property>
+     <layout class="QVBoxLayout" name="lay_buttons">
+      <item>
+       <widget class="QRadioButton" name="opt_buttons_both">
+        <property name="text">
+         <string>On layers and groups</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QRadioButton" name="opt_buttons_layers">
+        <property name="text">
+         <string>On layers only</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QRadioButton" name="opt_buttons_groups">
+        <property name="text">
+         <string>On groups only</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="grp_layer_types">
+     <property name="title">
+      <string>Layer types without a button</string>
+     </property>
+     <layout class="QVBoxLayout" name="lay_layer_types_box">
+      <item>
+       <widget class="QLabel" name="lbl_layer_types">
+        <property name="text">
+         <string>The layers of the checked types get no button. They are still removed with their group or with the selection.</string>
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <layout class="QGridLayout" name="lay_layer_types"/>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="lay_actions">
+     <item>
+      <widget class="QPushButton" name="btn_help">
+       <property name="text">
+        <string>Help</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <spacer name="spacer_actions">
+       <property name="orientation">
+        <enum>Qt::Horizontal</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>40</width>
+         <height>20</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+     <item>
+      <widget class="QPushButton" name="btn_reset">
+       <property name="text">
+        <string>Reset to default settings</string>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <spacer name="spacer_bottom">
+     <property name="orientation">
+      <enum>Qt::Vertical</enum>
+     </property>
+     <property name="sizeHint" stdset="0">
+      <size>
+       <width>20</width>
+       <height>40</height>
+      </size>
+     </property>
+    </spacer>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

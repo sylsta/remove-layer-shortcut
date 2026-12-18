@@ -39,15 +39,33 @@ PLUGIN_CONTEXT = "RemoveLayerShortcut"
 LANGUAGES = ["fr"]
 
 
-def plugin_strings() -> set[str]:
-    """Collect the source texts of QCoreApplication.translate() in the plugin.
+def form_strings() -> set[str]:
+    """Collect the translatable texts of the Qt Designer forms of the plugin.
 
-    Only the calls in the plugin's own context are kept: the calls with
-    another context (tr_qgis() and its "QgisApp" context) are translated by
-    QGIS. The modules are parsed with ``ast``, not imported (they need
-    PyQGIS).
+    The code generated from a form (``setupUi()``) translates its texts in
+    the context named after the form's class: the forms of the plugin are
+    all named "RemoveLayerShortcut", so that their texts share the plugin's
+    context (checked by :func:`test_forms_use_the_plugin_context`). A
+    ``<string notr="true">`` is not translated (pylupdate skips it).
     """
     texts: set[str] = set()
+    for form in PLUGIN_DIR.rglob("*.ui"):
+        for string in ET.parse(form).getroot().iter("string"):
+            if string.get("notr") != "true" and string.text:
+                texts.add(string.text)
+    return texts
+
+
+def plugin_strings() -> set[str]:
+    """Collect the source texts of the plugin: code and forms.
+
+    In the code, only the QCoreApplication.translate() calls in the plugin's
+    own context are kept: the calls with another context (tr_qgis() and its
+    "QgisApp" context) are translated by QGIS. The modules are parsed with
+    ``ast``, not imported (they need PyQGIS). The texts of the forms are
+    added (:func:`form_strings`).
+    """
+    texts: set[str] = form_strings()
     for module in PLUGIN_DIR.rglob("*.py"):
         tree = ast.parse(module.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
@@ -78,6 +96,30 @@ def ts_messages(language: str) -> dict[str, ET.Element]:
 def test_plugin_has_strings() -> None:
     """The scan finds the plugin's strings (guards the scan itself)."""
     assert "Remove layer" in plugin_strings()
+
+
+def test_forms_use_the_plugin_context() -> None:
+    """Every form is named after the plugin's translation context.
+
+    The generated ``setupUi()`` translates the texts of a form in the
+    context named after its ``<class>``: another name would put them in a
+    context that the other tests do not check.
+    """
+    forms = list(PLUGIN_DIR.rglob("*.ui"))
+    assert forms, "the settings form is missing"
+    for form in forms:
+        assert ET.parse(form).getroot().findtext("class") == PLUGIN_CONTEXT, form
+
+
+def test_profile_lists_every_form() -> None:
+    """plugin_translation.pro lists every Qt Designer form (FORMS).
+
+    Run scripts/generate_translation_profile.py after adding a form.
+    """
+    profile = PRO_FILE.read_text(encoding="utf-8")
+    for form in PLUGIN_DIR.rglob("*.ui"):
+        relative = form.relative_to(PLUGIN_DIR).as_posix()
+        assert f"../../{relative}" in profile, f"{relative} missing from {PRO_FILE}"
 
 
 def test_profile_lists_every_module() -> None:

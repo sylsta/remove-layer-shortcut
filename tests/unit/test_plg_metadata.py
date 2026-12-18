@@ -19,7 +19,9 @@ import pytest
 from packaging.version import Version
 
 # Folder of the plugin, as it is zipped and installed by QGIS.
-PLUGIN_DIR = Path(__file__).resolve().parents[2] / "remove_layer_shortcut"
+REPO_DIR = Path(__file__).resolve().parents[2]
+PLUGIN_DIR = REPO_DIR / "remove_layer_shortcut"
+CHANGELOG_FILE = REPO_DIR / "CHANGELOG.md"
 METADATA_FILE = PLUGIN_DIR / "metadata.txt"
 
 # Range of QGIS versions the plugin is developed and tested for (project
@@ -65,7 +67,10 @@ def test_plugin_files_exist() -> None:
     assert (PLUGIN_DIR / "__about__.py").is_file()
     assert (PLUGIN_DIR / "plugin_main.py").is_file()
     assert METADATA_FILE.is_file()
-    assert (PLUGIN_DIR / "LICENSE").is_file()
+    # The license is at the root of the repository, as in the Oslandia
+    # template: qgis-plugin-ci copies it into the zip (plugins.qgis.org
+    # refuses a plugin without LICENSE).
+    assert (REPO_DIR / "LICENSE").is_file()
 
 
 @pytest.mark.parametrize("key", MANDATORY_KEYS)
@@ -190,3 +195,36 @@ def test_about_matches_metadata(metadata: ConfigParser) -> None:
     assert __about__.__uri_tracker__ == general["tracker"]
     assert __about__.__keywords__ == [t.strip() for t in general["tags"].split(",")]
     assert __about__.__icon_path__.is_file()
+
+
+# ---------------------------------------------------------------------------
+# Changelog: CHANGELOG.md is the source, metadata.txt is filled at packaging
+# ---------------------------------------------------------------------------
+
+
+def test_metadata_changelog_is_left_to_packaging(metadata: ConfigParser) -> None:
+    """The "changelog" key of metadata.txt is a single empty line.
+
+    qgis-plugin-ci fills it from CHANGELOG.md when it builds the zip, by
+    replacing the "changelog=" line only (``^changelog=.*$`` in
+    qgispluginci/release.py): continuation lines of a text written here would
+    be left behind, after the generated changelog.
+    """
+    assert metadata.get("general", "changelog") == ""
+
+
+def test_changelog_sections_are_readable_by_qgis_plugin_ci() -> None:
+    """Every X.Y.Z section of CHANGELOG.md is found by qgis-plugin-ci.
+
+    qgis-plugin-ci (qgispluginci/changelog.py) only recognises headings
+    "## X.Y.Z - YYYY-MM-DD", and a section ends at the next "##": a "###"
+    sub-heading would silently cut the release notes short.
+    """
+    content = CHANGELOG_FILE.read_text(encoding="utf-8")
+    # Headings of releases with a three-part version, as qgis-plugin-ci reads
+    # them (date in ISO format, separated by " - ").
+    release_heading = re.compile(r"^## (\d+\.\d+\.\d+) - (\d{4}-\d{2}-\d{2})$")
+    for line in content.splitlines():
+        assert not line.startswith("###"), f"sub-heading in CHANGELOG.md: {line}"
+        if line.startswith("## ") and re.match(r"^## \d+\.\d+\.\d+", line):
+            assert release_heading.match(line), f"malformed release heading: {line}"

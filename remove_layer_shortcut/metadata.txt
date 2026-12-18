@@ -27,12 +27,8 @@ qgisMaximumVersion=4.99
 
 # versioning
 version=1.3
-changelog=  1.3 (2026-04-23)
-                - fix code according to flake8
-            1.2 (2026-03-05)
-                - typo
-            1.1 (2025-11-06)
-                - code cleaning and refactoring
-                - add metadata in french
-            1.0 (2025-11-03)
-                - first public release
+# The changelog is filled at packaging time by qgis-plugin-ci, from the 3
+# latest X.Y.Z sections of CHANGELOG.md (see PUBLISHING.md). It must stay a
+# single empty line here: qgis-plugin-ci only replaces the "changelog=" line
+# itself, and would leave continuation lines of an older text behind.
+changelog=

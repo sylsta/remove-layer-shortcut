@@ -1,0 +1,108 @@
+# Publication of the plugin on plugins.qgis.org, from the GitHub mirror.
+#
+# Adapted from the "package_and_release.yml" workflow of the Oslandia QGIS
+# plugin template (https://gitlab.com/Oslandia/qgis/template-qgis-plugin).
+#
+# Why on GitHub: the main repository is on GitLab Huma-Num, whose runners
+# cannot reach plugins.qgis.org. The GitLab pipeline of a X.Y.Z tag lints,
+# tests, packages and releases the plugin on GitLab, then (only if all of
+# this passed) mirrors the tag here, which triggers this workflow. See
+# PUBLISHING.md for the whole procedure.
+#
+# Differences with the template:
+#   * only X.Y.Z tags trigger it (never a push to a branch: the plugin is
+#     packaged for tagged versions only);
+#   * no translation job: the .qm files are compiled by hand and committed,
+#     so they are already in the zip;
+#   * no GitHub release: GitHub is a mirror, the release lives on GitLab;
+#   * authentication with a plugins.qgis.org upload token when the secret
+#     QGIS_PLUGIN_TOKEN exists, otherwise with the OSGeo account
+#     (OSGEO_USER / OSGEO_PASSWORD, as in the template).
+#
+# Secrets to create in GitHub > Settings > Secrets and variables > Actions:
+#   QGIS_PLUGIN_TOKEN   token created on the plugin's page of
+#                       plugins.qgis.org (Manage > Tokens), preferred: it
+#                       can only upload versions of this plugin;
+#   or OSGEO_USER and OSGEO_PASSWORD, the OSGeo account that owns the
+#   plugin on plugins.qgis.org.
+
+name: "📦 Package & 🚀 Publish on plugins.qgis.org"
+
+on:
+  push:
+    tags:
+      # Same rule as the GitLab "package" job: three numeric parts only.
+      - "[0-9]+.[0-9]+.[0-9]+"
+
+# Read-only access to the repository is enough: nothing is pushed back.
+permissions:
+  contents: read
+
+# Never publish two versions at the same time.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  PROJECT_FOLDER: remove_layer_shortcut
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  publish:
+    name: "🚀 Publish on plugins.qgis.org"
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Get source code
+        uses: actions/checkout@v6
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          cache: "pip"
+          cache-dependency-path: "requirements/packaging.txt"
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install packaging requirements
+        run: |
+          python -m pip install -U pip
+          python -m pip install -U -r requirements/packaging.txt
+
+      # Same checks as the GitLab "package" job, in case this workflow is
+      # ever triggered by a tag pushed directly to GitHub.
+      - name: Check the version and the changelog
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION=$(sed -n 's/^version=//p' "$PROJECT_FOLDER/metadata.txt")
+          test "$TAG" = "$VERSION" || { echo "Tag $TAG != version $VERSION in metadata.txt"; exit 1; }
+          qgis-plugin-ci changelog "$TAG" > RELEASE_DESCRIPTION.md
+          test -s RELEASE_DESCRIPTION.md || { echo "No '## $TAG - YYYY-MM-DD' section in CHANGELOG.md"; exit 1; }
+
+      # The secrets go through environment variables, never through the
+      # ${{ }} syntax inside the script, so that their values can never be
+      # interpreted by the shell. GitHub masks them in the log anyway.
+      - name: Package and publish
+        env:
+          TAG: ${{ github.ref_name }}
+          QGIS_PLUGIN_TOKEN: ${{ secrets.QGIS_PLUGIN_TOKEN }}
+          OSGEO_USER: ${{ secrets.OSGEO_USER }}
+          OSGEO_PASSWORD: ${{ secrets.OSGEO_PASSWORD }}
+        run: |
+          if [ -n "$QGIS_PLUGIN_TOKEN" ]; then
+            qgis-plugin-ci release "$TAG" --qgis-token "$QGIS_PLUGIN_TOKEN"
+          elif [ -n "$OSGEO_USER" ] && [ -n "$OSGEO_PASSWORD" ]; then
+            qgis-plugin-ci release "$TAG" \
+              --osgeo-username "$OSGEO_USER" \
+              --osgeo-password "$OSGEO_PASSWORD"
+          else
+            echo "Neither QGIS_PLUGIN_TOKEN nor OSGEO_USER/OSGEO_PASSWORD is set: see PUBLISHING.md."
+            exit 1
+          fi
+
+      # Keep the zip that was uploaded, for reference.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.PROJECT_FOLDER }}-${{ github.ref_name }}
+          path: ${{ env.PROJECT_FOLDER }}.*.zip
+          if-no-files-found: warn

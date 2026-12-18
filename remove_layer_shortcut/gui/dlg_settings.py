@@ -31,10 +31,10 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Optional
 
-from qgis.core import QgsApplication, QgsSettings
+from qgis.core import QgsApplication
 from qgis.gui import QgsOptionsPageWidget, QgsOptionsWidgetFactory
 from qgis.PyQt import uic
-from qgis.PyQt.QtCore import QCoreApplication, QLocale, QUrl
+from qgis.PyQt.QtCore import QCoreApplication, QUrl
 from qgis.PyQt.QtGui import QDesktopServices, QIcon
 from qgis.PyQt.QtWidgets import QCheckBox, QWidget
 
@@ -45,6 +45,7 @@ from remove_layer_shortcut.__about__ import (
     __uri_homepage__,
     __version__,
 )
+from remove_layer_shortcut.toolbelt.i18n import qgis_language
 from remove_layer_shortcut.toolbelt.preferences import (
     BUTTONS_ON_BOTH,
     BUTTONS_ON_GROUPS,
@@ -100,7 +101,7 @@ def documentation_url(page: str = "") -> str:
     "suffix" structure): the French pages live under ``fr/``. The French
     pages are chosen when QGIS runs in French (``locale/userLocale``, which
     QGIS always fills with the language of its interface, see
-    ``plugin_main._install_translator()``).
+    ``remove_layer_shortcut.toolbelt.i18n``).
 
     The homepage of ``metadata.txt`` is the root of the Read the Docs site,
     which redirects to the default version; a page inside the site needs the
@@ -110,8 +111,8 @@ def documentation_url(page: str = "") -> str:
     :param page: path of the page inside the site, such as ``"settings/"``;
         an empty string for the home page.
     """
-    locale = str(QgsSettings().value("locale/userLocale", QLocale().name()))
-    language_folder = "fr/" if locale[0:2] == "fr" else ""
+    # Same language as the plugin's translation (toolbelt.i18n).
+    language_folder = "fr/" if qgis_language() == "fr" else ""
     return f"{__uri_homepage__.rstrip('/')}/en/latest/{language_folder}{page}"
 
 

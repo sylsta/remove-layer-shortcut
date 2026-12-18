@@ -2353,3 +2353,70 @@ def test_unload_removes_the_selection_tracker(
     instance.unload()
     assert instance.selection_tracker is None
     assert tracker.take() is None
+
+
+# ---------------------------------------------------------------------------
+# Language of QGIS (toolbelt/i18n.py) and event filter of the selection
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("locale", "expected"), [("fr_FR", "fr"), ("fr_CA", "fr"), ("en_US", "en")]
+)
+def test_qgis_language_reads_the_real_settings(locale: str, expected: str) -> None:
+    """qgis_language() reads locale/userLocale from the real QgsSettings."""
+    from remove_layer_shortcut.toolbelt.i18n import qgis_language, qgis_locale
+
+    settings = QgsSettings()
+    had_value = settings.contains("locale/userLocale")
+    previous = settings.value("locale/userLocale")
+    settings.setValue("locale/userLocale", locale)
+    try:
+        assert qgis_locale() == locale
+        assert qgis_language() == expected
+    finally:
+        if had_value:
+            settings.setValue("locale/userLocale", previous)
+        else:
+            settings.remove("locale/userLocale")
+
+
+def test_selection_tracker_ignores_a_plain_press_event(plugin, shown_view) -> None:
+    """A plain QEvent of type MouseButtonPress is ignored, without error.
+
+    It has no button(): the isinstance(event, QMouseEvent) check of
+    SelectionTracker.eventFilter() must skip it rather than raise.
+    """
+    from qgis.PyQt.QtCore import QEvent
+
+    tracker = plugin.selection_tracker
+    tracker.take()
+    event = QEvent(QEvent.Type.MouseButtonPress)
+    assert tracker.eventFilter(shown_view.viewport(), event) is False
+    assert tracker.take() is None
+
+
+def test_selection_tracker_records_a_left_mouse_press(plugin, shown_view) -> None:
+    """A real left-button QMouseEvent records a snapshot; a right one does not."""
+    from qgis.PyQt.QtCore import QEvent, QPointF
+    from qgis.PyQt.QtGui import QMouseEvent
+
+    def press(button) -> QMouseEvent:
+        # (type, localPos, globalPos, button, buttons, modifiers): the same
+        # constructor exists in Qt 5 and Qt 6.
+        return QMouseEvent(
+            QEvent.Type.MouseButtonPress,
+            QPointF(1, 1),
+            QPointF(1, 1),
+            button,
+            button,
+            Qt.KeyboardModifier.NoModifier,
+        )
+
+    tracker = plugin.selection_tracker
+    tracker.take()
+    viewport = shown_view.viewport()
+    assert tracker.eventFilter(viewport, press(Qt.MouseButton.RightButton)) is False
+    assert tracker.take() is None
+    assert tracker.eventFilter(viewport, press(Qt.MouseButton.LeftButton)) is False
+    assert tracker.take() is not None

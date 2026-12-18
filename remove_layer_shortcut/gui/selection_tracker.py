@@ -51,6 +51,7 @@ from qgis.core import QgsLayerTreeNode
 from qgis.gui import QgsLayerTreeView
 from qgis.PyQt import sip
 from qgis.PyQt.QtCore import QEvent, QItemSelection, QItemSelectionModel, QObject, Qt
+from qgis.PyQt.QtGui import QMouseEvent
 
 
 @dataclass
@@ -146,9 +147,22 @@ class SelectionTracker(QObject):
         """Record the selection before the view handles a left mouse press.
 
         The event is never consumed (False): the view handles it as usual.
+
+        The event is checked with ``isinstance(event, QMouseEvent)`` before
+        ``button()`` is read, for two reasons:
+
+        * the type alone is not a guarantee: Python code (another plugin, a
+          test) can send a plain ``QEvent(QEvent.Type.MouseButtonPress)``;
+          sip hands the filter the Python object that was created, a plain
+          QEvent without ``button()``, and reading it would raise
+          AttributeError inside an event filter of the layers panel. Such an
+          event is simply ignored: no snapshot is recorded;
+        * it tells the type checkers (mypy) that ``event`` is a QMouseEvent
+          in the rest of the condition.
         """
         if (
             event.type() == QEvent.Type.MouseButtonPress
+            and isinstance(event, QMouseEvent)
             and event.button() == Qt.MouseButton.LeftButton
         ):
             self._snapshot = SelectionSnapshot(

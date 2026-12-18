@@ -8,6 +8,7 @@ SOURCES =	../../core/layer_removal.py \
 	../../gui/layer_tree_indicator.py \
 	../../gui/selection_tracker.py \
 	../../plugin_main.py \
+	../../toolbelt/i18n.py \
 	../../toolbelt/preferences.py
 
 TRANSLATIONS =	remove_layer_shortcut_fr.ts

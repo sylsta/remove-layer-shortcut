@@ -93,12 +93,10 @@ from qgis.core import (
     QgsLayerTreeNode,
     QgsMapLayer,
     QgsProject,
-    QgsSettings,
 )
 from qgis.gui import QgisInterface
 from qgis.PyQt.QtCore import (
     QCoreApplication,
-    QLocale,
     QObject,
     QTranslator,
     pyqtSlot,
@@ -116,6 +114,7 @@ from remove_layer_shortcut.gui.layer_tree_indicator import (
     RemoveLayerShortcutIndicator,
 )
 from remove_layer_shortcut.gui.selection_tracker import SelectionTracker
+from remove_layer_shortcut.toolbelt.i18n import qgis_language
 from remove_layer_shortcut.toolbelt.preferences import (
     PlgOptionsManager,
     PlgSettingsStructure,
@@ -203,8 +202,8 @@ class RemoveLayerShortcutPlugin(QObject):
         which contains spaces ("remove layer shortcut_fr.qm") and never
         matches the ``remove_layer_shortcut_<lang>.ts`` files it creates.
         """
-        locale: str = str(QgsSettings().value("locale/userLocale", QLocale().name()))
-        language = locale[0:2]
+        # Read in one place for the whole plugin (see toolbelt.i18n).
+        language = qgis_language()
         qm_file = DIR_I18N / f"{DIR_PLUGIN_ROOT.name}_{language}.qm"
         if not qm_file.is_file():
             # No translation for this language (or the English source

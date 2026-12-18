@@ -1,6 +1,7 @@
 # GitLab CI of Remove Layer Shortcut (Huma-Num).
 #
 #   lint (pre-commit: black, isort, ruff, flake8-qgis)    on every push
+#   type checking (mypy, core/ and toolbelt/)             on every push, may fail
 #   unit tests (without QGIS)                             on every push
 #   translations (.qm rebuilt from .ts with lrelease)     on every push
 #   QGIS tests (QGIS 3.34 and 3.44 / Qt5, 4.2 / Qt6)      on every push
@@ -78,6 +79,36 @@ lint:pre-commit:
     # --show-diff-on-failure prints what a formatter would change, so that
     # the fix can be read from the job log.
     - pre-commit run --all-files --show-diff-on-failure
+
+# Type checking of remove_layer_shortcut/core and remove_layer_shortcut/toolbelt
+# with mypy and the PyQGIS stubs of qgis-stubs (configuration: [mypy] in
+# setup.cfg; the versions are pinned by the "mypy" hook of
+# .pre-commit-config.yaml, which this job runs in its manual stage).
+#
+# allow_failure: the stubs are young (qgis-stubs 0.5.0, "alpha") and may
+# lag behind QGIS; a type error is shown as a warning on the pipeline and
+# does not block the mirror to GitHub (this job is not in its needs). Make
+# it blocking (see .pre-commit-config.yaml) once it has stayed green.
+lint:mypy:
+  stage: lint
+  image: python:3.12
+  allow_failure: true
+  variables:
+    PRE_COMMIT_HOME: "$CI_PROJECT_DIR/.cache/pre-commit"
+  cache:
+    - key:
+        files:
+          - .pre-commit-config.yaml
+      paths:
+        - .cache/pre-commit
+    - key: pip
+      paths:
+        - .cache/pip
+  before_script:
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
+    - pip install "pre-commit>=4.6.0,<5"
+  script:
+    - pre-commit run --hook-stage manual mypy --all-files
 
 # Tests that do not need QGIS (metadata.txt, package layout). pytest-qgis is
 # installed by requirements/testing.txt but disabled with "-p no:qgis": it

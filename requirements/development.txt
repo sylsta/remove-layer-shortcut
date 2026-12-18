@@ -24,6 +24,9 @@ flake8-isort>=7.0.0
 flake8-qgis>=2.1.0
 
 isort>=8.0.1
+# Type checking (also run by pre-commit, manual stage): see CONTRIBUTING.md.
+mypy
+qgis-stubs==0.5.0
 pre-commit>=4.6.0,<5
 ruff
 

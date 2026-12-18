@@ -83,14 +83,15 @@ from qgis.core import (
     QgsMeshLayer,
     QgsProject,
     QgsSettings,
-    QgsTransaction,
+    QgsTaskManager,
     QgsVectorLayer,
+    QgsVectorLayerEditBufferGroup,
 )
 from qgis.gui import QgisInterface
 from qgis.PyQt import sip
 from qgis.PyQt.QtCore import QCoreApplication, QModelIndex, Qt
 from qgis.PyQt.QtWidgets import QApplication, QMessageBox, QWidget
-from qgis.utils import iface
+from qgis.utils import iface as _qgis_iface
 
 try:
     # Point cloud layers exist since QGIS 3.18 and are always built in the
@@ -100,7 +101,12 @@ try:
 except ImportError:  # pragma: no cover - depends on how QGIS was built
     QgsPointCloudLayer = None  # type: ignore[assignment,misc]
 
-iface = cast(QgisInterface, iface)
+# qgis.utils.iface is None until QGIS has started, which is also how the
+# qgis-stubs package types it (plain "None"). The plugin only runs inside a
+# started QGIS, so it is the QgisInterface there: the cast tells mypy so,
+# under a new name since mypy refuses to change the type of an imported
+# name. The module-level name "iface" is kept, the rest of the module uses it.
+iface: QgisInterface = cast(QgisInterface, _qgis_iface)
 
 # Translation context of QgisApp, the class of the native "Remove Layer"
 # command. Using it lets QCoreApplication.translate() find the translations
@@ -120,6 +126,26 @@ MAX_LISTED_HIDDEN_LAYERS = 10
 # Qt.KeyboardModifier.ShiftModifier...) work with PyQt5 (QGIS 3) and are the
 # only ones available with PyQt6 (QGIS 4).
 _Button = QMessageBox.StandardButton
+
+
+def _project() -> QgsProject:
+    """Return the current project, typed as never None.
+
+    ``QgsProject.instance()`` always returns the project in a running QGIS,
+    but the qgis-stubs package (used by mypy, see CONTRIBUTING.md) marks
+    every pointer returned by the C++ API as Optional. This helper keeps that
+    knowledge in one place instead of an assertion at every call.
+    """
+    return cast(QgsProject, QgsProject.instance())
+
+
+def _layer_tree_root() -> QgsLayerTree:
+    """Return the root of the layer tree of the current project, never None.
+
+    Same reason as :func:`_project`: ``QgsProject.layerTreeRoot()`` always
+    returns the root of the project, the stubs type it as Optional.
+    """
+    return cast(QgsLayerTree, _project().layerTreeRoot())
 
 
 def tr_qgis(source_text: str, disambiguation: Optional[str] = None, n: int = -1) -> str:
@@ -158,7 +184,9 @@ def _push_message(title: str, text: str, level: Qgis.MessageLevel) -> None:
     must never prevent the safeguards from doing their job.
     """
     try:
-        iface.messageBar().pushMessage(title, text, level)
+        # messageBar() is typed Optional by the stubs; a missing bar raises
+        # AttributeError, which the except clause below ignores on purpose.
+        iface.messageBar().pushMessage(title, text, level)  # type: ignore[union-attr]
     except Exception:  # noqa: BLE001 - informative only
         pass
 
@@ -237,6 +265,64 @@ def check_layer_is_removable(
 # ---------------------------------------------------------------------------
 
 
+def _modified_layers_of_automatic_group(
+    vlayer: QgsVectorLayer, project: QgsProject
+) -> list[QgsVectorLayer]:
+    """Modified layers at stake for ``vlayer`` in the AutomaticGroups mode.
+
+    Part of :func:`_modified_layers_of_vector_layer`, split out to keep each
+    function simple: ``vlayer`` first when modified, then the other modified
+    layers of its transaction group.
+    """
+    candidates: list[QgsVectorLayer] = []
+    # QgisApp looks the group up by (provider key, connection string),
+    # the connection string being
+    # QgsTransaction::connectionString(vlayer->source()). That static
+    # C++ method is not available in Python: it is marked SIP_SKIP in
+    # src/core/qgstransaction.h (release-3_34 and master), so
+    # QgsTransaction.connectionString is the instance method only, and
+    # calling it with a layer source raised TypeError ("first argument
+    # of unbound method must have type 'QgsTransaction'", checked in the
+    # qgis/qgis:3.34 and 4.2 images). mypy, with the qgis-stubs package,
+    # reported this call.
+    #
+    # The same string is read from the transaction of the layer instead:
+    # QgsTransactionGroup creates its transaction with its own
+    # connection string (QgsTransaction::create(mConnString, ...) in
+    # QgsTransactionGroup::onEditingStarted()), the transaction keeps it
+    # as given (QgsTransaction::connectionString() returns mConnString)
+    # and QgsTransaction::addLayer() gives it to the provider of every
+    # layer of the group (setTransaction()); src/core/qgstransaction*.cpp
+    # of master.
+    #
+    # A layer without transaction (or whose group is not found) is in no
+    # active transaction group: a memory layer, a shapefile... QgisApp
+    # then finds no group, lists no modified layer and leaves edit mode
+    # silently, which discards the unsaved changes of such a layer. This
+    # module never loses edits (see the module docstring): the layer is
+    # then handled as in the Disabled mode, asked about when modified.
+    provider = vlayer.dataProvider()
+    transaction = provider.transaction() if provider is not None else None
+    group = None
+    if transaction is not None:
+        connection_string = transaction.connectionString()
+        group = project.transactionGroup(vlayer.providerType(), connection_string)
+    if group is None:
+        if vlayer.isModified():
+            candidates.append(vlayer)
+    elif group.modified():
+        group_layer_ids = {layer.id() for layer in group.layers()}
+        if vlayer.id() in group_layer_ids:
+            if vlayer.isModified():
+                candidates.append(vlayer)
+            candidates.extend(
+                layer
+                for layer in group.layers()
+                if layer.id() != vlayer.id() and layer.isModified()
+            )
+    return candidates
+
+
 def _modified_layers_of_vector_layer(vlayer: QgsVectorLayer) -> list[QgsVectorLayer]:
     """List the layers whose unsaved changes are at stake for ``vlayer``.
 
@@ -248,6 +334,8 @@ def _modified_layers_of_vector_layer(vlayer: QgsVectorLayer) -> list[QgsVectorLa
     * ``AutomaticGroups``: when ``vlayer`` belongs to a modified transaction
       group (same provider and same database connection), every modified
       layer of that group, since they are committed or rolled back together;
+      a layer in no active group: only itself, if modified (see
+      :func:`_modified_layers_of_automatic_group`);
     * ``BufferedGroups``: every modified layer of the project's edit buffer
       group, for the same reason.
 
@@ -255,7 +343,7 @@ def _modified_layers_of_vector_layer(vlayer: QgsVectorLayer) -> list[QgsVectorLa
     duplicate (compared by id, since several Python wrappers may exist for
     the same C++ layer).
     """
-    project = QgsProject.instance()
+    project = _project()
     candidates: list[QgsVectorLayer] = []
     mode = project.transactionMode()
 
@@ -264,23 +352,15 @@ def _modified_layers_of_vector_layer(vlayer: QgsVectorLayer) -> list[QgsVectorLa
             candidates.append(vlayer)
 
     elif mode == Qgis.TransactionMode.AutomaticGroups:
-        # QgisApp looks the group up by (provider key, connection string):
-        # QgsProject.transactionGroup() does the same lookup.
-        connection_string = QgsTransaction.connectionString(vlayer.source())
-        group = project.transactionGroup(vlayer.providerType(), connection_string)
-        if group is not None and group.modified():
-            group_layer_ids = {layer.id() for layer in group.layers()}
-            if vlayer.id() in group_layer_ids:
-                if vlayer.isModified():
-                    candidates.append(vlayer)
-                candidates.extend(
-                    layer
-                    for layer in group.layers()
-                    if layer.id() != vlayer.id() and layer.isModified()
-                )
+        candidates.extend(_modified_layers_of_automatic_group(vlayer, project))
 
     elif mode == Qgis.TransactionMode.BufferedGroups:
-        modified = list(project.editBufferGroup().modifiedLayers())
+        # editBufferGroup() returns a member of the project, never None
+        # (typed Optional by the stubs, see _project()).
+        edit_buffer_group = cast(
+            QgsVectorLayerEditBufferGroup, project.editBufferGroup()
+        )
+        modified = list(edit_buffer_group.modifiedLayers())
         # Put vlayer first when it is part of the list, so that its name
         # comes first in the question, as the user would expect.
         modified.sort(key=lambda layer: layer.id() != vlayer.id())
@@ -295,7 +375,9 @@ def _modified_layers_of_vector_layer(vlayer: QgsVectorLayer) -> list[QgsVectorLa
     return unique
 
 
-def _ask_save_discard_cancel(question: str, parent: Optional[QWidget]) -> _Button:
+def _ask_save_discard_cancel(
+    question: str, parent: Optional[QWidget]
+) -> QMessageBox.StandardButton:
     """Ask the "Stop Editing" question of QGIS, with a Cancel button.
 
     QgisApp::removeLayer() calls toggleEditing(layer, allowCancel=true), so
@@ -320,7 +402,7 @@ def _stop_editing_vector_layer(
         absent), False when the user cancelled or saving / discarding failed:
         the removal must then stop and the edits stay untouched.
     """
-    project = QgsProject.instance()
+    project = _project()
     modified_layers = _modified_layers_of_vector_layer(vlayer)
 
     if not modified_layers:
@@ -434,8 +516,10 @@ def _stop_editing_mesh_layer(mlayer: QgsMeshLayer, parent: Optional[QWidget]) ->
     """
     transform = QgsCoordinateTransform(
         mlayer.crs(),
-        iface.mapCanvas().mapSettings().destinationCrs(),
-        QgsProject.instance(),
+        # The map canvas of QGIS always exists in the application (typed
+        # Optional by the stubs, as every returned pointer).
+        iface.mapCanvas().mapSettings().destinationCrs(),  # type: ignore[union-attr]
+        _project(),
     )
 
     if not mlayer.isModified():
@@ -481,7 +565,7 @@ def _stop_editing_mesh_layer(mlayer: QgsMeshLayer, parent: Optional[QWidget]) ->
 
 
 def _stop_editing_point_cloud_layer(
-    pclayer: QgsMapLayer, parent: Optional[QWidget]
+    pclayer: QgsPointCloudLayer, parent: Optional[QWidget]
 ) -> bool:
     """Leave edit mode on a point cloud layer, asking about unsaved changes.
 
@@ -625,7 +709,9 @@ def check_no_active_tasks(
     :return: True when no task depends on any layer, False otherwise (the
         user has been warned).
     """
-    task_manager = QgsApplication.taskManager()
+    # The task manager of the application is never None in a running QGIS
+    # (typed Optional by the stubs, see _project()).
+    task_manager = cast(QgsTaskManager, QgsApplication.taskManager())
     descriptions = [
         tr_qgis(" • %1").replace("%1", task.description())
         for layer in layers
@@ -823,7 +909,7 @@ def _is_in_project_tree(node: QgsLayerTreeNode) -> bool:
     """
     if sip.isdeleted(node):
         return False
-    root = QgsProject.instance().layerTreeRoot()
+    root = _layer_tree_root()
     root_address = sip.unwrapinstance(root)
     current: Optional[QgsLayerTreeNode] = node
     while current is not None:
@@ -854,8 +940,8 @@ def _remove_nodes(nodes: Sequence[QgsLayerTreeNode]) -> None:
     queued call of the bridge then finds nothing left to remove: removing
     an unknown id does nothing).
     """
-    project = QgsProject.instance()
-    root = project.layerTreeRoot()
+    project = _project()
+    root = _layer_tree_root()
     layer_ids = _collect_layer_ids(nodes)
 
     for node in nodes:
@@ -938,14 +1024,16 @@ def remove_nodes_with_safeguards(nodes: Sequence[QgsLayerTreeNode]) -> bool:
     _remove_nodes(nodes)
 
     try:
-        iface.statusBarIface().showMessage(
+        # Both are typed Optional by the stubs; a missing one raises
+        # AttributeError, ignored by the except clause (informative only).
+        iface.statusBarIface().showMessage(  # type: ignore[union-attr]
             tr_qgis(
                 "%n legend entries removed.",
                 "number of removed legend entries",
                 len(nodes),
             )
         )
-        iface.mapCanvas().refresh()
+        iface.mapCanvas().refresh()  # type: ignore[union-attr]
     except Exception:  # noqa: BLE001 - informative only
         pass
 
@@ -963,7 +1051,9 @@ def node_at_index(index: Optional[QModelIndex]) -> Optional[QgsLayerTreeNode]:
     if index is None or not index.isValid():
         return None
     try:
-        return iface.layerTreeView().index2node(index)
+        # Typed Optional by the stubs; a missing view raises AttributeError,
+        # handled by the except clause below.
+        return iface.layerTreeView().index2node(index)  # type: ignore[union-attr]
     except Exception:  # noqa: BLE001 - no usable view
         return None
 
@@ -981,7 +1071,7 @@ def _layer_tree_node(
     node = node_at_index(index)
     if isinstance(node, QgsLayerTreeLayer) and node.layerId() == layer_id:
         return node
-    return QgsProject.instance().layerTreeRoot().findLayer(layer_id)
+    return _layer_tree_root().findLayer(layer_id)
 
 
 def remove_layer_with_safeguards(
@@ -998,7 +1088,7 @@ def remove_layer_with_safeguards(
     :param index: index of the clicked row in the layer tree view, if known.
     :return: True when the layer node was removed, False otherwise.
     """
-    project = QgsProject.instance()
+    project = _project()
     layer = project.mapLayer(layer_id)
     if layer is None:
         # Already gone (removed by something else meanwhile): nothing to do.

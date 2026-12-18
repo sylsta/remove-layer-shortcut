@@ -692,6 +692,93 @@ def test_buffered_transaction_group_names_all_modified_layers(
         project.setTransactionMode(Qgis.TransactionMode.Disabled)
 
 
+def _geopackage_with_two_layers(folder: Path) -> str:
+    """Write a GeoPackage holding two point layers, "first" and "second".
+
+    Both layers share the GeoPackage connection, so that QGIS puts them in
+    one transaction group in the AutomaticGroups transaction mode.
+    """
+    from qgis.core import QgsVectorFileWriter
+
+    path = str(folder / "two_layers.gpkg")
+    for index, name in enumerate(["first", "second"]):
+        source = QgsVectorLayer("Point?crs=EPSG:4326&field=name:string", name, "memory")
+        options = QgsVectorFileWriter.SaveVectorOptions()
+        options.driverName = "GPKG"
+        options.layerName = name
+        if index:
+            options.actionOnExistingFile = (
+                QgsVectorFileWriter.ActionOnExistingFile.CreateOrOverwriteLayer
+            )
+        result = QgsVectorFileWriter.writeAsVectorFormatV3(
+            source, path, QgsProject.instance().transformContext(), options
+        )
+        assert result[0] == QgsVectorFileWriter.WriterError.NoError, result
+    return path
+
+
+def test_automatic_transaction_group_lists_the_modified_layers_of_the_group(
+    tmp_path,
+) -> None:
+    """In the AutomaticGroups mode, the modified layers of the group are listed.
+
+    Regression test: the group used to be looked up with
+    QgsTransaction.connectionString(source), a static C++ method that PyQGIS
+    does not expose (SIP_SKIP), which raised TypeError.
+    """
+    from remove_layer_shortcut.core.layer_removal import (
+        _modified_layers_of_vector_layer,
+    )
+
+    project = QgsProject.instance()
+    project.setTransactionMode(Qgis.TransactionMode.AutomaticGroups)
+    path = _geopackage_with_two_layers(tmp_path)
+    first = QgsVectorLayer(f"{path}|layername=first", "first", "ogr")
+    second = QgsVectorLayer(f"{path}|layername=second", "second", "ogr")
+    assert first.isValid() and second.isValid()
+    try:
+        project.addMapLayers([first, second])
+        assert project.startEditing(first)
+        assert first.isEditable() and second.isEditable()
+        assert first.addFeature(QgsFeature(first.fields()))
+        assert second.addFeature(QgsFeature(second.fields()))
+
+        names = [layer.name() for layer in _modified_layers_of_vector_layer(first)]
+        assert names == ["first", "second"]
+        names = [layer.name() for layer in _modified_layers_of_vector_layer(second)]
+        assert names == ["second", "first"]
+    finally:
+        project.rollBack(True, None)
+        project.removeAllMapLayers()
+        project.setTransactionMode(Qgis.TransactionMode.Disabled)
+
+
+def test_automatic_transaction_mode_keeps_edits_of_a_layer_outside_groups(
+    memory_layer,
+) -> None:
+    """A modified layer that is in no transaction group is still asked about.
+
+    A memory layer has no transaction: QgisApp finds no group and would leave
+    edit mode silently; the plugin lists the layer, so that its edits are
+    saved, discarded or kept, never lost.
+    """
+    from remove_layer_shortcut.core.layer_removal import (
+        _modified_layers_of_vector_layer,
+    )
+
+    project = QgsProject.instance()
+    project.setTransactionMode(Qgis.TransactionMode.AutomaticGroups)
+    try:
+        project.addMapLayer(memory_layer)
+        assert memory_layer.startEditing()
+        assert memory_layer.addFeature(QgsFeature(memory_layer.fields()))
+        assert _modified_layers_of_vector_layer(memory_layer) == [memory_layer]
+    finally:
+        memory_layer.rollBack()
+        project.removeAllMapLayers()
+        project.setTransactionMode(Qgis.TransactionMode.Disabled)
+
+
 # ---------------------------------------------------------------------------
 # Safeguard 2 (continued): mesh and point cloud layers in edit mode
 # ---------------------------------------------------------------------------

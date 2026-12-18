@@ -81,6 +81,27 @@ See the relevant configuration file: `.pre-commit-config.yaml`. The GitLab CI
 runs the same hooks on every file (`pre-commit run --all-files`): a commit that
 does not pass them fails the pipeline and is never mirrored nor published.
 
+## Type checking
+
+The modules without user interface, `remove_layer_shortcut/core/` and
+`remove_layer_shortcut/toolbelt/`, are checked with
+[mypy](https://mypy-lang.org/) (configuration: `[mypy]` in `setup.cfg`). The
+types of PyQGIS come from [qgis-stubs](https://pypi.org/project/qgis-stubs/)
+(PEP 561 stubs of `qgis.core`, `qgis.gui`, `qgis.utils`...); `qgis.PyQt`,
+which they do not cover, is left untyped. Run it with pre-commit, which
+installs mypy and the stubs at the pinned versions:
+
+```sh
+pre-commit run --hook-stage manual mypy --all-files
+```
+
+The hook is in the manual stage: it does not run on `git commit`. The GitLab
+job `lint:mypy` runs it on every push and is allowed to fail for now: a type
+error shows a warning on the pipeline but does not block the mirror to
+GitHub. Please keep it green: fix the error, or, when the stubs are wrong (they
+type every returned pointer as `Optional`, for instance), use a `cast()` or a
+targeted `# type: ignore[code]` with a comment that explains why.
+
 ## Code Style
 
 Make sure your code *roughly* follows

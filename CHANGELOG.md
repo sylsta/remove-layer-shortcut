@@ -23,6 +23,8 @@ How to write this file (see also PUBLISHING.md):
 
 ## Unreleased
 
+- Fixed: removing a vector layer in edit mode raised a TypeError when the project uses the "Automatically create transaction groups where possible" transaction mode (QgsTransaction.connectionString(source) is not available in PyQGIS); the transaction group is now found from the layer's transaction. A modified layer that belongs to no transaction group (memory layer, shapefile...) is asked about instead of losing its edits.
+- Added: type checking of core/ and toolbelt/ with mypy and the qgis-stubs PyQGIS stubs (pre-commit hook in the manual stage, GitLab job lint:mypy, allowed to fail at first); see CONTRIBUTING.md.
 - Changed: the language of QGIS (locale/userLocale) is read by a single function (toolbelt/i18n.py), shared by the loading of the plugin's translation and by the Help menu, so that both always agree; the tracker of the layers panel selection ignores a mouse press event that is not a QMouseEvent instead of failing on it.
 - Changed: the code that leaves edit mode on mesh and point cloud layers before a removal was checked again against QGIS (qgisapp.cpp of master and 4.2, QgsMeshLayer and QgsPointCloudLayer bindings of 3.34 to master); no change of behaviour, the comments now cite those sources.
 - Added: a GitLab CI job (test:translations) that compiles every .ts file again with lrelease (Qt 5) and fails when the committed .qm file is not up to date; it must pass before the mirror to GitHub.

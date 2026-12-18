@@ -16,7 +16,8 @@
 #   * isort (profile black): import order;
 #   * ruff-check: lint (rules in pyproject.toml);
 #   * flake8 + flake8-qgis: syntax errors and QGIS-specific rules (QGS1xx:
-#     no PyQt5/qgis._core imports, which break QGIS 4) on the plugin code.
+#     no PyQt5/qgis._core imports, which break QGIS 4) on the plugin code;
+#   * mypy (manual stage, see below): type checking of core/ and toolbelt/.
 
 exclude: ".venv|__pycache__|tests/dev/|tests/fixtures/"
 
@@ -97,3 +98,28 @@ repos:
             "--config=setup.cfg",
             "--select=E9,F63,F7,F82,QGS101,QGS102,QGS103,QGS104,QGS106",
           ]
+
+  # Type checking of remove_layer_shortcut/core and remove_layer_shortcut/toolbelt
+  # (configuration: [mypy] in setup.cfg), with the PyQGIS stubs of the
+  # qgis-stubs package (https://pypi.org/project/qgis-stubs/).
+  #
+  # Manual stage for now: it does not run on "git commit" nor in the
+  # blocking lint:pre-commit job, but in the GitLab job lint:mypy, which is
+  # allowed to fail. Run it locally with:
+  #
+  #   pre-commit run --hook-stage manual mypy --all-files
+  #
+  # Once it has stayed green for a while, remove "stages" here and the
+  # lint:mypy job: it then runs on every commit and blocks like the others.
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v2.5.0
+    hooks:
+      - id: mypy
+        stages: [manual]
+        # The folders to check are given by "files" in setup.cfg, not by
+        # pre-commit: mypy then always checks the same modules, whatever
+        # files changed.
+        pass_filenames: false
+        args: ["--config-file=setup.cfg"]
+        additional_dependencies:
+          - qgis-stubs==0.5.0

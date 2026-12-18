@@ -9,6 +9,23 @@ project, untouched.
 The dialogs are the dialogs of QGIS: they are shown in the language of QGIS,
 with the translations that QGIS itself provides.
 
+## Groups
+
+The button of a group runs the same checks as QGIS does when a group is
+selected and removed with its own command: every check applies to **every
+layer of the group**, sub-groups included, each layer once (even if it
+appears several times in the group), in the order of the layer tree.
+
+- A single required layer refuses the whole removal; the warning lists all
+  the required layers of the group.
+- Each layer with unsaved edits gets its own question. **Cancel** on any of
+  them keeps the whole group; as in QGIS, the answers already given for the
+  previous layers stand (their changes are saved or discarded).
+- A task running on any layer of the group refuses the whole removal; the
+  warning lists all the tasks.
+- The confirmation counts the entries removed, not the layers: removing one
+  group asks *Remove 1 legend entries?*, whatever the number of its layers.
+
 ## 1. Required layers
 
 A project can protect some of its layers against removal: in
@@ -90,22 +107,32 @@ progress bar at the bottom of the QGIS window), then click again.
 ## 4. Confirmation
 
 Last, QGIS asks **Remove layers and groups**: *Remove 1 legend entries?*,
-with **OK** and **Cancel**. Only **Cancel** (or ++escape++) keeps the layer.
+with **OK** and **Cancel**. Only **Cancel** (or ++escape++) keeps the layer
+or the group.
+
+When the group holds hidden layers (layers flagged as private by a plugin or
+a script, which the **Layers** panel does not show) among its direct
+children, QGIS adds *The following hidden layers will be removed:* and their
+names (ten at most, then *(N more hidden layer(s))*). As in QGIS, the hidden
+layers of its sub-groups are not listed.
 
 This question is not asked:
 
 - when ++shift++ is held down during the click;
 - when **Settings > Options > General > Project Files > Prompt for
   confirmation when a layer is to be removed** is unticked (this option is
-  shared with the QGIS command).
+  shared with the QGIS command);
+- when the group is empty.
 
 ## The removal
 
-When every check has passed, the plugin removes the entry of the layer from
-the layer tree, exactly like QGIS: the project then removes the layer. If the
-layer still has other entries in the tree, it is removed from the project
-explicitly, since you asked for it. The status bar shows *1 legend entries
-removed.* and the map is refreshed.
+When every check has passed, the plugin removes the clicked entry (the layer
+or the group) from the layer tree, exactly like QGIS. A group rendered as a
+group layer (**Render Layers as a Group**, in the symbology of the group)
+loses that group layer too. The project then
+removes the layers left without any entry in the tree: a layer that still
+has another entry elsewhere stays in the project. The status bar shows
+*1 legend entries removed.* and the map is refreshed.
 
-If the layer was removed by something else in the meantime (another plugin,
+If the entry was removed by something else in the meantime (another plugin,
 a script) while a dialog was open, the plugin does nothing more.

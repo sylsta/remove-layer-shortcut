@@ -6,7 +6,6 @@
   tab of **Plugins > Manage and Install Plugins…**.
 - Check the version of QGIS (**Help > About**): the plugin needs QGIS 3.34
   or later. With an older QGIS, the plugin manager does not offer it.
-- Groups have no button, only layers.
 - If the **Layers** panel is very narrow, widen it: the button is drawn on the
   right of the layer name.
 
@@ -37,10 +36,17 @@ without asking.
 
 ## Can the plugin remove several layers or a group at once?
 
-No: each button removes its own layer. To remove a selection of layers or a
-group, select them in the **Layers** panel and use the QGIS *Remove
-Layer/Group* command (<kbd>Ctrl</kbd>+<kbd>D</kbd>), which applies the same
-safeguards.
+A group, yes: its button removes the group with all its layers and
+sub-groups (see [Remove a group](usage.md#remove-a-group)). Several layers
+that are not in the same group, no: each button removes its own entry. Select
+them in the **Layers** panel and use the QGIS *Remove Layer/Group* command
+(<kbd>Ctrl</kbd>+<kbd>D</kbd>), which applies the same safeguards.
+
+## The group button removed the group but one of its layers is still loaded
+
+That layer also appears elsewhere in the layer tree. Like QGIS, the plugin
+removes from the project only the layers left without any entry in the
+tree.
 
 ## Why are some texts in English when QGIS is in another language?
 

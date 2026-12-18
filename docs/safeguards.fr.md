@@ -9,6 +9,26 @@ arrête tout : la couche reste dans le projet, intacte.
 Les fenêtres sont celles de QGIS : elles s'affichent dans la langue de QGIS,
 avec les traductions fournies par QGIS lui-même.
 
+## Groupes
+
+Le bouton d'un groupe applique les mêmes vérifications que QGIS lorsqu'un
+groupe est sélectionné puis supprimé avec sa propre commande : chaque
+vérification porte sur **toutes les couches du groupe**, sous-groupes
+compris, chaque couche une seule fois (même si elle apparaît plusieurs fois
+dans le groupe), dans l'ordre de l'arbre des couches.
+
+- Une seule couche requise refuse toute la suppression ; l'avertissement
+  liste toutes les couches requises du groupe.
+- Chaque couche avec des modifications non enregistrées a sa propre
+  question. **Annuler** sur l'une d'elles conserve tout le groupe ; comme
+  dans QGIS, les réponses déjà données pour les couches précédentes restent
+  acquises (leurs modifications sont enregistrées ou abandonnées).
+- Une tâche en cours sur n'importe quelle couche du groupe refuse toute la
+  suppression ; l'avertissement liste toutes les tâches.
+- La confirmation compte les entrées supprimées, pas les couches : supprimer
+  un groupe demande *Supprimer 1 entrée de légende ?*, quel que soit le
+  nombre de ses couches.
+
 ## 1. Couches requises
 
 Un projet peut protéger certaines de ses couches contre la suppression : dans
@@ -103,23 +123,34 @@ nouveau.
 
 Enfin, QGIS demande **Supprimer couches et groupes** : *Supprimer 1 entrée
 de légende ?*, avec **OK** et **Annuler**. Seul **Annuler** (ou ++escape++)
-conserve la couche.
+conserve la couche ou le groupe.
+
+Lorsque le groupe contient, parmi ses enfants directs, des couches cachées
+(couches déclarées privées par une extension ou un script, que le panneau
+**Couches** n'affiche pas), QGIS ajoute *Les couches cachées suivantes seront
+supprimées:* et leurs noms (dix au plus, puis *(N couche(s) cachées
+supplémentaires)*). Comme
+dans QGIS, les couches cachées de ses sous-groupes ne sont pas listées.
 
 Cette question n'est pas posée :
 
 - lorsque ++shift++ est maintenue enfoncée pendant le clic ;
 - lorsque **Préférences > Options > Général > Fichiers projet > Demander une
   confirmation lorsqu'une couche va être ôtée** est décochée (cette option
-  est commune avec la commande de QGIS).
+  est commune avec la commande de QGIS) ;
+- lorsque le groupe est vide.
 
 ## La suppression
 
-Quand toutes les vérifications sont passées, le plugin retire l'entrée de la
-couche de l'arbre des couches, exactement comme QGIS : le projet retire alors
-la couche. Si la couche a encore d'autres entrées dans l'arbre, elle est
-retirée explicitement du projet, puisque vous l'avez demandé. La barre d'état
-affiche *1 entrée de légende supprimée.* et la carte est rafraîchie.
+Quand toutes les vérifications sont passées, le plugin retire l'entrée
+cliquée (la couche ou le groupe) de l'arbre des couches, exactement comme
+QGIS. Un groupe rendu comme une couche de groupe (**Rendre les couches comme
+un groupe**, dans la symbologie du groupe) perd aussi cette couche de
+groupe. Le projet retire ensuite les couches qui
+n'ont plus aucune entrée dans l'arbre : une couche qui a encore une autre
+entrée ailleurs reste dans le projet. La barre d'état affiche *1 entrée de
+légende supprimée.* et la carte est rafraîchie.
 
-Si la couche a été supprimée entre-temps par autre chose (une autre
+Si l'entrée a été supprimée entre-temps par autre chose (une autre
 extension, un script) pendant qu'une fenêtre était ouverte, le plugin ne fait
 rien de plus.

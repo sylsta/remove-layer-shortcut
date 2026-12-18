@@ -11,8 +11,11 @@ Le bouton est ajouté à tous les types de couches (vecteur, raster, maillage,
 nuage de points, tuiles vectorielles, annotations…), aux couches déjà
 présentes dans le projet au démarrage du plugin, et à chaque couche ajoutée
 ensuite. Il suit la couche lorsqu'elle est déplacée dans l'arbre, placée dans
-un groupe ou sortie d'un groupe. Les groupes n'ont pas de bouton : pour
-supprimer un groupe entier, utiliser la commande de QGIS.
+un groupe ou sortie d'un groupe.
+
+Chaque groupe, à toute profondeur, affiche le même bouton, avec l'info-bulle
+*Supprimer le groupe*. Il est ajouté aux groupes déjà présents dans le
+projet, aux nouveaux groupes, et suit un groupe déplacé dans l'arbre.
 
 D'autres extensions, et QGIS lui-même, peuvent afficher des indicateurs au
 même endroit (par exemple le crayon d'une couche en cours d'édition, ou
@@ -26,8 +29,24 @@ l'entonnoir d'une couche filtrée) : le bouton se place simplement à côté.
 3. La couche disparaît du panneau **Couches** et du projet, et la barre
    d'état affiche *1 entrée de légende supprimée.*
 
-Si la même couche apparaît plusieurs fois dans l'arbre des couches, elle est
-retirée du projet : toutes ses entrées disparaissent.
+Le bouton supprime l'entrée cliquée. Si la même couche apparaît plusieurs
+fois dans l'arbre des couches, ses autres entrées restent, et la couche
+aussi, exactement comme avec la commande de QGIS.
+
+## Supprimer un groupe
+
+1. Cliquer sur le bouton du groupe.
+2. Répondre, le cas échéant, aux questions que QGIS poserait pour le même
+   groupe.
+3. Le groupe disparaît avec toutes ses couches et ses sous-groupes, et la
+   barre d'état affiche *1 entrée de légende supprimée.*
+
+Les vérifications portent sur toutes les couches du groupe, sous-groupes
+compris, avant toute suppression : si une seule couche ne peut pas être
+supprimée (requise, modifications conservées par **Annuler**, tâche en
+cours), le groupe entier reste. Une couche qui apparaît aussi hors du groupe
+reste dans le projet, affichée par son autre entrée. Un groupe vide est
+supprimé sans confirmation, comme dans QGIS.
 
 ## Éviter la confirmation
 
@@ -47,7 +66,7 @@ perdues.
 
 ## Ce qui peut empêcher une suppression
 
-Avant de supprimer la couche, le plugin applique les mêmes vérifications que
+Avant de supprimer la couche ou le groupe, le plugin applique les mêmes vérifications que
 la commande native de QGIS, dans le même ordre :
 
 1. une couche marquée comme *requise* par le projet ne peut pas être
@@ -60,8 +79,9 @@ la commande native de QGIS, dans le même ordre :
 4. QGIS demande confirmation, sauf s'il a été configuré pour ne pas le faire
    (voir plus haut).
 
-Lorsque l'une d'elles arrête la suppression, la couche reste dans le projet,
-avec ses modifications. La page [Garde-fous](safeguards.md) décrit chacune
+Pour un groupe, les vérifications s'appliquent à chacune de ses couches.
+Lorsque l'une d'elles arrête la suppression, la couche, ou le groupe entier,
+reste dans le projet, avec ses modifications. La page [Garde-fous](safeguards.md) décrit chacune
 d'elles, avec les fenêtres qui peuvent s'afficher.
 
 ## Annuler

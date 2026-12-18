@@ -7,7 +7,6 @@
 - Vérifier la version de QGIS (**Aide > À propos**) : le plugin nécessite
   QGIS 3.34 ou plus récent. Avec un QGIS plus ancien, le gestionnaire
   d'extensions ne le propose pas.
-- Les groupes n'ont pas de bouton, seules les couches en ont un.
 - Si le panneau **Couches** est très étroit, l'élargir : le bouton est
   dessiné à droite du nom de la couche.
 
@@ -41,10 +40,18 @@ sont en jeu, et le plugin ne les perd jamais sans demander.
 
 ## Le plugin peut-il supprimer plusieurs couches ou un groupe d'un coup ?
 
-Non : chaque bouton supprime sa propre couche. Pour supprimer une sélection
-de couches ou un groupe, les sélectionner dans le panneau **Couches** et
+Un groupe, oui : son bouton supprime le groupe avec toutes ses couches et
+ses sous-groupes (voir [Supprimer un groupe](usage.md#supprimer-un-groupe)).
+Plusieurs couches qui ne sont pas dans le même groupe, non : chaque bouton
+supprime sa propre entrée. Les sélectionner dans le panneau **Couches** et
 utiliser la commande *Supprimer la couche/groupe* de QGIS
 (<kbd>Ctrl</kbd>+<kbd>D</kbd>), qui applique les mêmes garde-fous.
+
+## Le bouton du groupe a supprimé le groupe, mais l'une de ses couches est encore chargée
+
+Cette couche apparaît aussi ailleurs dans l'arbre des couches. Comme QGIS, le
+plugin ne retire du projet que les couches qui n'ont plus aucune entrée dans
+l'arbre.
 
 ## Pourquoi certains textes sont-ils en anglais quand QGIS est dans une autre langue ?
 

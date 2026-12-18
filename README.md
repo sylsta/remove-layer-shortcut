@@ -10,7 +10,8 @@
 [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&logoColor=white)](https://github.com/pre-commit/pre-commit)
 
 A very small QGIS plugin that adds a **Remove Layer** button next to each layer
-of the **Layers** panel, to remove a layer from the project in one click.
+and each group of the **Layers** panel, to remove a layer, or a whole group
+with its layers and sub-groups, from the project in one click.
 
 The button applies the same safeguards as the native QGIS *Remove Layer*
 command: required layers are protected, unsaved edits are never lost, layers

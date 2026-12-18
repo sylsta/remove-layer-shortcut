@@ -1,8 +1,9 @@
 # Remove Layer Shortcut
 
 **Remove Layer Shortcut** is a small QGIS plugin that adds a *Remove layer*
-button next to each layer of the **Layers** panel, so that a layer can be
-removed from the project in one click, without opening a menu.
+button next to each layer and each group of the **Layers** panel, so that a
+layer, or a whole group with its layers, can be removed from the project in
+one click, without opening a menu.
 
 The removal is exactly as safe as the native QGIS *Remove Layer* command
 (<kbd>Ctrl</kbd>+<kbd>D</kbd>): required layers are protected, unsaved edits
@@ -11,8 +12,8 @@ confirmation if it is set to do so. See [Safeguards](safeguards.md).
 
 ## At a glance
 
-- One button per layer, on the right of the layer name, with the icon of the
-  QGIS *Remove Layer* command.
+- One button per layer and per group, on the right of its name, with the
+  icon of the QGIS *Remove Layer* command.
 - Same checks and same dialogs as QGIS, in the language of QGIS.
 - Hold ++shift++ while clicking to skip the confirmation, as in QGIS.
 - Compatible with QGIS 3.34 to 4.99 (QGIS 3 with Qt5, QGIS 4 with Qt6),

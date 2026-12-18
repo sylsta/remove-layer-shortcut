@@ -10,8 +10,11 @@ Once the plugin is enabled, every layer of the **Layers** panel shows a small
 The button is added to every kind of layer (vector, raster, mesh, point
 cloud, vector tiles, annotation…), to layers already in the project when the
 plugin starts, and to every layer added later. It follows the layer when the
-layer is moved in the tree, put in a group or taken out of it. Groups get no
-button: to remove a whole group, use the QGIS command.
+layer is moved in the tree, put in a group or taken out of it.
+
+Every group, at any depth, shows the same button, with the tooltip *Remove
+group*. It is added to the groups already in the project, to new groups, and
+follows a group moved in the tree.
 
 Other plugins and QGIS itself may show indicators at the same place (for
 instance the pencil of a layer in edit mode, or the filter of a filtered
@@ -25,8 +28,22 @@ layer): the button simply sits next to them.
 3. The layer disappears from the **Layers** panel and from the project, and
    the status bar shows *1 legend entries removed.*
 
-If the same layer appears several times in the layer tree, it is removed from
-the project, so every entry of it disappears.
+The button removes the entry that was clicked. If the same layer appears
+several times in the layer tree, its other entries stay, and so does the
+layer, exactly as with the QGIS command.
+
+## Remove a group
+
+1. Click the button of the group.
+2. Answer the questions that QGIS would ask for the same group, if any.
+3. The group disappears with all its layers and sub-groups, and the status
+   bar shows *1 legend entries removed.*
+
+The checks run on every layer of the group, sub-groups included, before
+anything is removed: if one layer cannot be removed (required, unsaved edits
+kept with **Cancel**, running task), the whole group stays. A layer that also
+appears outside the group stays in the project, shown by its other entry. An
+empty group is removed without confirmation, as in QGIS.
 
 ## Skip the confirmation
 
@@ -44,7 +61,7 @@ removed, and unsaved edits are never lost.
 
 ## What may stop a removal
 
-Before removing the layer, the plugin applies the same checks as the native
+Before removing the layer or the group, the plugin applies the same checks as the native
 QGIS command, in the same order:
 
 1. a layer marked as *required* by the project cannot be removed;
@@ -54,7 +71,8 @@ QGIS command, in the same order:
    removed;
 4. QGIS asks for confirmation, unless it was told not to (see above).
 
-When one of them stops the removal, the layer stays in the project, with its
+For a group, the checks apply to each of its layers. When one of them stops
+the removal, the layer, or the whole group, stays in the project, with its
 edits. [Safeguards](safeguards.md) describes each of them, with the dialogs
 you may see.
 

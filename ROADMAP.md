@@ -24,6 +24,8 @@ What is planned for Remove Layer Shortcut, in order. Done items move to
   `CONTRIBUTING.md` and `PUBLISHING.md`, linked from the documentation.
 - License: GPL version 3 or later everywhere (source headers, `LICENSE`,
   `metadata.txt`, README badge, documentation).
+- Removal of groups: a button on every group, with the safeguards of the
+  native command applied to every layer of the group.
 
 ## Next
 

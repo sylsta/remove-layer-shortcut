@@ -1,8 +1,9 @@
 # Remove Layer Shortcut
 
 **Remove Layer Shortcut** est un petit plugin QGIS qui ajoute un bouton
-*Supprimer la couche* à côté de chaque couche du panneau **Couches**, pour
-retirer une couche du projet en un clic, sans passer par un menu.
+*Supprimer la couche* à côté de chaque couche et de chaque groupe du panneau
+**Couches**, pour retirer une couche, ou un groupe entier avec ses couches, du
+projet en un clic, sans passer par un menu.
 
 La suppression est aussi sûre que la commande native *Supprimer la couche*
 de QGIS (<kbd>Ctrl</kbd>+<kbd>D</kbd>) : les couches requises sont protégées,
@@ -12,8 +13,8 @@ s'il est configuré pour le faire. Voir [Garde-fous](safeguards.md).
 
 ## En bref
 
-- Un bouton par couche, à droite du nom de la couche, avec l'icône de la
-  commande *Supprimer la couche* de QGIS.
+- Un bouton par couche et par groupe, à droite de son nom, avec l'icône de
+  la commande *Supprimer la couche* de QGIS.
 - Les mêmes vérifications et les mêmes fenêtres que QGIS, dans la langue de
   QGIS.
 - Maintenir ++shift++ enfoncée pendant le clic évite la confirmation, comme

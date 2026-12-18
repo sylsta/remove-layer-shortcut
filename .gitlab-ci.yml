@@ -1,0 +1,95 @@
+# =============================================================================
+# GitLab CI/CD configuration for the "Remove Layer Shortcut" QGIS plugin.
+#
+# The main repository lives on GitLab (gitlab.huma-num.fr). GitHub
+# (github.com/sylsta/remove-layer-shortcut) is a read-only mirror whose only
+# purpose is to run the GitHub Actions workflows (packaging and publication
+# on plugins.qgis.org when a X.Y.Z tag is pushed).
+#
+# This file currently holds only the mirroring job. The lint / test / build /
+# deploy stages of the Oslandia QGIS plugin template will be added later, in
+# front of the mirror stage.
+# =============================================================================
+
+stages:
+  # Last stage: once everything else has passed, the refs are copied to GitHub.
+  - 🪞 mirror
+
+variables:
+  # GitHub repository (owner/name) that receives the mirror.
+  GITHUB_MIRROR_REPO: "sylsta/remove-layer-shortcut"
+
+# -----------------------------------------------------------------------------
+# mirror:github
+#
+# Pushes every branch and every tag of this GitLab project to GitHub.
+#
+# Requirements (see the merge request / PUBLISHING notes for the manual steps):
+#   * a CI/CD variable GITHUB_TOKEN, masked and protected, holding a
+#     GitHub fine-grained personal access token restricted to the mirror
+#     repository with "Contents: read and write" and
+#     "Workflows: read and write" permissions (the latter is mandatory to
+#     push files under .github/workflows/);
+#   * the default branch "main" and the tags ("*" wildcard) declared as
+#     protected in GitLab, so that the protected variable is exposed to the
+#     pipelines that run on them.
+# -----------------------------------------------------------------------------
+mirror:github:
+  stage: 🪞 mirror
+  # Plain Alpine image: git is installed in before_script. The alpine/git
+  # image is not used because its entrypoint is "git", which breaks the
+  # shell-based script execution of the GitLab runner.
+  image: alpine:3.21
+  variables:
+    # A full clone is required: GitHub refuses pushes coming from a shallow
+    # repository when the history it needs is missing.
+    GIT_STRATEGY: clone
+    GIT_DEPTH: "0"
+  # Only one mirror job at a time, so that two pipelines (for example a push
+  # on main immediately followed by a tag) never push concurrently.
+  resource_group: github-mirror
+  # Never cancel a push to GitHub half way through.
+  interruptible: false
+  rules:
+    # Run on pushes (branches and tags) and on pipelines started manually
+    # from the GitLab UI, but only for protected refs: they are the only ones
+    # that receive the protected GITHUB_TOKEN variable. Since the job
+    # pushes *all* branches, unprotected branches are mirrored at the next
+    # run on main or on a tag.
+    - if: '($CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "web") && $CI_COMMIT_REF_PROTECTED == "true"'
+  before_script:
+    - apk add --no-cache git
+    # Fail early with an explicit message instead of an obscure
+    # authentication error when the token is missing.
+    - |
+      if [ -z "${GITHUB_TOKEN:-}" ]; then
+        echo "ERROR: the GITHUB_TOKEN CI/CD variable is not defined or not available for this ref." >&2
+        echo "Define it as masked + protected and make sure this ref is protected." >&2
+        exit 1
+      fi
+    # The runner clones the repository as another user than the one running
+    # the script in some executors: tell git the directory is safe.
+    - git config --global --add safe.directory "${CI_PROJECT_DIR}"
+  script:
+    # The runner only fetches the ref of the pipeline. Fetch every branch
+    # and every tag from GitLab. Branches are stored in a dedicated
+    # refs/mirror/heads/ namespace rather than in refs/remotes/origin/:
+    # that namespace may contain the symbolic origin/HEAD ref, which would
+    # otherwise be pushed to GitHub as a bogus branch named "HEAD".
+    # --prune drops the local copies of branches deleted on GitLab.
+    - git fetch --prune --tags origin '+refs/heads/*:refs/mirror/heads/*'
+    # Declare GitHub as a second remote. The token is passed in the URL; it
+    # is masked in the job log by GitLab because the variable is masked.
+    - git remote add github "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_MIRROR_REPO}.git"
+    # Push every GitLab branch to the branch of the same name on GitHub.
+    # --force: GitLab is the source of truth, GitHub must follow it even
+    # after a history rewrite.
+    # Branches deleted on GitLab are deliberately NOT deleted on GitHub
+    # (no --prune), so that branches created by GitHub Actions (gh-pages
+    # for instance) are kept.
+    - git push --force github 'refs/mirror/heads/*:refs/heads/*'
+    # Push every tag. No --force: a published X.Y.Z tag must never move; if
+    # it was changed on GitLab the push fails and the problem is visible.
+    # Pushing a new X.Y.Z tag triggers the packaging and publication
+    # workflow on GitHub.
+    - git push github 'refs/tags/*:refs/tags/*'

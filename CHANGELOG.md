@@ -13,6 +13,8 @@ Change Log
   * The dialogs reuse the QGIS texts and their translations.
   * qgisMinimumVersion raised to 3.34, the oldest version tested by the CI
     (the safeguards use APIs added in QGIS 3.26).
+  * Docs: English/French user documentation skeleton (MkDocs), built on
+    Read the Docs and checked by a strict "docs" job in the GitLab CI.
 * __1.0__ (2025-11-03):
   * First public release
 

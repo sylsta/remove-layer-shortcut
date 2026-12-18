@@ -1,0 +1,27 @@
+# Read the Docs build configuration of Remove Layer Shortcut.
+#
+# Reference: https://docs.readthedocs.com/platform/stable/config-file/v2.html
+#
+# Read the Docs builds the MkDocs site described in mkdocs.yml, in English
+# and in French: the mkdocs-static-i18n plugin produces both languages in a
+# single build (English at the root, French under /fr/), so one Read the
+# Docs project is enough. The GitLab "docs" job runs the very same strict
+# build, so a page that breaks Read the Docs fails the pipeline first.
+version: 2
+
+build:
+  os: ubuntu-24.04
+  tools:
+    # Same Python version as the GitLab "docs" job.
+    python: "3.12"
+
+mkdocs:
+  configuration: mkdocs.yml
+  # Equivalent of "mkdocs build --strict": a warning (dead link, page
+  # missing from the navigation, missing translation...) fails the build.
+  fail_on_warning: true
+
+python:
+  install:
+    # Pinned documentation dependencies, shared with the GitLab "docs" job.
+    - requirements: requirements/documentation.txt

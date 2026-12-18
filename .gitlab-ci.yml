@@ -3,6 +3,7 @@
 #   lint (ruff)                                           on every push
 #   unit tests (without QGIS)                             on every push
 #   QGIS tests (QGIS 3.34 and 3.44 / Qt5, 4.2 / Qt6)      on every push
+#   documentation (mkdocs build --strict, EN/FR)          on every push
 #   plugin zip                                            on version tags
 #   GitLab release                                        on version tags
 #   mirror to GitHub                                      on main and tags
@@ -13,8 +14,6 @@
 #
 # Jobs that will come with the migration to the Oslandia QGIS plugin
 # template, once their prerequisites exist in the repository:
-#   * docs (mkdocs/sphinx strict build, same as Read the Docs): there is no
-#     documentation source yet;
 #   * translations (lrelease of the .ts files into .qm) in the package job:
 #     there is no i18n/ folder yet;
 #   * release notes generated from CHANGELOG.md instead of a fixed text.
@@ -62,6 +61,27 @@ test:unit:
     - pip install -r requirements/testing.txt
     - python -m pytest -p no:qgis tests/unit --cov --cov-report=term
   coverage: '/TOTAL.*\s+(\d+%)$/'
+
+# Strict build of the user documentation (English and French), with the same
+# configuration and the same pinned versions as Read the Docs
+# (.readthedocs.yaml, requirements/documentation.txt). A warning (dead link,
+# missing French page, page left out of the navigation) fails the job, so a
+# change that would break the Read the Docs build is caught here first.
+docs:
+  stage: test
+  image: python:3.12-slim
+  variables:
+    # Silence the end-of-life banner printed by mkdocs-material 9.7+ (it is
+    # not a build warning, it only clutters the log).
+    NO_MKDOCS_2_WARNING: "1"
+  script:
+    - pip install -r requirements/documentation.txt
+    - mkdocs build --strict --site-dir public
+  # The built site can be downloaded from the job page to review it.
+  artifacts:
+    paths:
+      - public
+    expire_in: 1 week
 
 # Same QGIS tests in a QGIS 3 (Qt5) and a QGIS 4 (Qt6) image:
 #   * 3.34: oldest version supported by the plugin (Qt5);
@@ -164,6 +184,7 @@ mirror:github:
     - lint
     - test:unit
     - test:qgis
+    - docs
     - job: package
       optional: true
   # Only one mirror job at a time, so that a push on main immediately

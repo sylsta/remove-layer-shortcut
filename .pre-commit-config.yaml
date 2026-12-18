@@ -7,6 +7,9 @@ repos:
       - id: trailing-whitespace
       - id: end-of-file-fixer
       - id: check-yaml
+        # mkdocs.yml uses the "!ENV" tag of MkDocs, unknown to a plain YAML
+        # loader: --unsafe only checks its syntax instead of loading it.
+        args: [--unsafe]
       - id: check-added-large-files
       - id: check-toml
   - repo: https://github.com/pre-commit/mirrors-mypy

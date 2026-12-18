@@ -1,0 +1,15 @@
+# Documentation dependencies
+# --------------------------
+#
+# Installed by Read the Docs (.readthedocs.yaml) and by the GitLab "docs"
+# job (.gitlab-ci.yml), so that both build the site with exactly the same
+# versions. Pinned: a new release of a theme or plugin must never break the
+# strict build by itself. Bump these versions on purpose, then check that
+# "mkdocs build --strict" still passes.
+
+# Static site generator.
+mkdocs==1.6.1
+# Theme (navigation, search, language selector).
+mkdocs-material==9.8.3
+# Multilingual site: English pages (*.md) and French pages (*.fr.md).
+mkdocs-static-i18n==1.3.1

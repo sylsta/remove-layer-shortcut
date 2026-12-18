@@ -1,0 +1,100 @@
+# MkDocs configuration of the user documentation of Remove Layer Shortcut.
+#
+# Built by Read the Docs (.readthedocs.yaml) and by the GitLab "docs" job
+# with "mkdocs build --strict". Local preview:
+#
+#   pip install -r requirements/documentation.txt
+#   mkdocs serve
+#
+# Internationalisation: every page exists in English (page.md) and in French
+# (page.fr.md), next to each other in docs/. The mkdocs-static-i18n plugin
+# builds the English site at the root and the French site under /fr/, with
+# a language selector in the header.
+
+site_name: Remove Layer Shortcut
+site_description: >-
+  QGIS plugin adding a button next to each layer of the layers panel to
+  remove it in one click, with the same safeguards as the native command.
+site_author: Sylvain Théry - CNRS - UMR 5281 ART-Dev
+# Read the Docs sets READTHEDOCS_CANONICAL_URL during its builds; locally
+# the variable is absent and MkDocs falls back to relative URLs.
+site_url: !ENV [READTHEDOCS_CANONICAL_URL, ""]
+# The main repository is on GitLab (Huma-Num); GitHub is only a mirror.
+repo_url: https://gitlab.huma-num.fr/sthery/remove-layer-shortcut
+repo_name: sthery/remove-layer-shortcut
+edit_uri: -/edit/main/docs/
+copyright: Copyright &copy; 2025-2026 Sylvain Théry - CNRS - UMR 5281 ART-Dev - GPL v2+
+
+docs_dir: docs
+
+theme:
+  name: material
+  # Default language of the theme texts; the i18n plugin switches it to
+  # French for the French pages.
+  language: en
+  icon:
+    repo: fontawesome/brands/gitlab
+  features:
+    - navigation.footer
+    - search.highlight
+  palette:
+    # Light / dark mode toggle, following the system preference first.
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: green
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: green
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+plugins:
+  - search
+  - i18n:
+      # page.md (English) / page.fr.md (French), in the same folder.
+      docs_structure: suffix
+      # Fail the strict build if a French page is missing, instead of
+      # silently showing the English one in the French site.
+      fallback_to_default: false
+      languages:
+        - locale: en
+          name: English
+          default: true
+          build: true
+        - locale: fr
+          name: Français
+          build: true
+          # Navigation titles of the French site (the page files are the
+          # same names with the .fr.md suffix).
+          nav_translations:
+            Home: Accueil
+            Installation: Installation
+            Usage: Utilisation
+
+# Navigation. Keys are the English titles; the French ones come from
+# nav_translations above.
+nav:
+  - Home: index.md
+  - Installation: installation.md
+  - Usage: usage.md
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  # Keyboard keys such as ++shift++ (pymdown-extensions comes with
+  # mkdocs-material).
+  - pymdownx.keys
+  - toc:
+      permalink: true
+
+# Treat every MkDocs validation as a warning, so that --strict fails on
+# them (dead internal links, anchors, files left out of the navigation).
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn

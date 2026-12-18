@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import os
 from configparser import ConfigParser
-from typing import cast
+from typing import Optional, cast
 
 from qgis.core import (
     QgsApplication,
@@ -41,8 +41,10 @@ from qgis.gui import (
     QgisInterface,
     QgsLayerTreeViewIndicator,
 )
-from qgis.PyQt.QtCore import QCoreApplication, QObject, pyqtSlot
+from qgis.PyQt.QtCore import QCoreApplication, QModelIndex, QObject, pyqtSlot
 from qgis.utils import iface
+
+from .layer_removal import remove_layer_with_safeguards
 
 iface = cast(QgisInterface, iface)
 
@@ -95,7 +97,6 @@ class RemoveLayerShortcut(QObject):
         except KeyError:
             indicator = RemoveLayerShortcutIndicator(layer_id)
             self.indicators[layer_id] = indicator
-            print("error")
 
         layer_tree_layer = QgsProject.instance().layerTreeRoot().findLayer(layer_id)
 
@@ -168,7 +169,11 @@ class RemoveLayerShortcut(QObject):
 
 
 class RemoveLayerShortcutIndicator(QgsLayerTreeViewIndicator):
-    """Custom indicator for the attribute shortcut plugin."""
+    """Indicator showing the "remove layer" button next to a layer.
+
+    One indicator exists per layer of the project; it is attached to the
+    layer's node in the layers panel and removes that layer when clicked.
+    """
 
     def __init__(self, layer_id: str) -> None:
         super().__init__()
@@ -177,12 +182,15 @@ class RemoveLayerShortcutIndicator(QgsLayerTreeViewIndicator):
         self.setToolTip(REMOVE_LAYER_TOOLTIP)
         self.clicked.connect(self.remove_layer)
 
-    def remove_layer(self) -> None:
-        """Show the attribute table for the layer."""
-        print("Coucou")
-        layers = QgsProject.instance().mapLayers()
-        try:
-            layer = layers[self.layer_id]
-        except KeyError:
-            return
-        QgsProject.instance().removeMapLayer(layer)
+    def remove_layer(self, index: Optional[QModelIndex] = None) -> bool:
+        """Remove the layer, with the safeguards of the native QGIS command.
+
+        Connected to ``QgsLayerTreeViewIndicator.clicked(QModelIndex)``: the
+        index is the clicked row of the layers panel. The layer is not
+        removed blindly: required layers, unsaved edits, running tasks and
+        the "Remove legend entries?" confirmation are handled exactly as by
+        QGIS' own "Remove Layer" command (see layer_removal.py).
+
+        :return: True when the layer was removed, False when it was kept.
+        """
+        return remove_layer_with_safeguards(self.layer_id, index)

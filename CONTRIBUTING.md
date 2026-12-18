@@ -122,6 +122,12 @@ docker run --rm -v "$PWD":/src -w /src -e QT_QPA_PLATFORM=offscreen qgis/qgis:4.
         && python3 -m pytest tests/qgis -p no:cacheprovider"
 ```
 
+The tests of the mesh and point cloud safeguards use very small data sets
+committed in `tests/fixtures/` (a 2DM mesh of 2 triangles and a COPC point
+cloud of 9 points): `tests/fixtures/README.md` describes them and explains
+how to rebuild them. Point cloud editing exists since QGIS 3.42: with QGIS
+3.34 those tests are reported as skipped, not failed.
+
 A known gap that a future change will fix is marked with
 `pytest.mark.xfail(strict=True)`: the test fails loudly as soon as the gap is
 fixed, so that the marker is removed.

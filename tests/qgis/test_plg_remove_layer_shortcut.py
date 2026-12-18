@@ -12,7 +12,9 @@ layer goes away or the plugin is unloaded, and a click on the indicator
 removes the layer from the project with the safeguards of the native QGIS
 command, QgisApp::removeLayer() (src/app/qgisapp.cpp, same logic in the
 3.34, 3.44, 4.2 and master sources): required layers are refused, unsaved
-edits are saved or discarded on request (Cancel keeps everything), layers
+edits are saved or discarded on request (Cancel keeps everything), for
+vector, mesh and point cloud layers (point clouds can only be edited since
+QGIS 3.42: those tests are skipped with an older QGIS), layers
 used by a running task are refused, and the "qgis/askToDeleteLayers"
 confirmation is asked unless Shift is held down.
 
@@ -23,14 +25,18 @@ would otherwise block the test run forever.
 from __future__ import annotations
 
 import time
+from pathlib import Path
 
 import pytest
 from qgis.core import (
     Qgis,
     QgsApplication,
+    QgsCoordinateTransform,
     QgsFeature,
     QgsLayerTreeLayer,
     QgsMapLayer,
+    QgsMeshLayer,
+    QgsPointCloudLayer,
     QgsProject,
     QgsSettings,
     QgsTask,
@@ -645,6 +651,356 @@ def test_buffered_transaction_group_names_all_modified_layers(
     finally:
         project.rollBack(True, None)
         project.setTransactionMode(Qgis.TransactionMode.Disabled)
+
+
+# ---------------------------------------------------------------------------
+# Safeguard 2 (continued): mesh and point cloud layers in edit mode
+# ---------------------------------------------------------------------------
+#
+# The plugin ports QgisApp::toggleEditingMeshLayer() and
+# QgisApp::toggleEditingPointCloudLayer() (see core/layer_removal.py). These
+# tests use the tiny data sets of tests/fixtures/ (copied into the temporary
+# folder of each test by the mesh_layer / point_cloud_layer fixtures), so
+# that saving really writes a file and discarding really leaves it as it was.
+
+# Z value of the first vertex of tests/fixtures/mesh/tiny_mesh.2dm, and the
+# value that the mesh tests give it while editing.
+MESH_FIRST_Z = 100.0
+MESH_EDITED_Z = 150.0
+
+# Point cloud editing exists since QGIS 3.42 (QgsPointCloudLayer.startEditing,
+# commitChanges, rollBack). With QGIS 3.34 a point cloud layer can never be
+# in edit mode, so the editing tests are skipped: only the removal of a
+# point cloud layer that is not in edit mode is tested there.
+requires_point_cloud_editing = pytest.mark.skipif(
+    not hasattr(QgsPointCloudLayer, "startEditing"),
+    reason="point cloud editing exists since QGIS 3.42",
+)
+
+
+def canvas_transform(iface, layer: QgsMapLayer) -> QgsCoordinateTransform:
+    """The transform that QGIS (and the plugin) use for mesh frame editing.
+
+    QgisApp builds it from the layer CRS to the CRS of the map canvas; the
+    plugin builds the same one when it saves or discards the edits.
+    """
+    return QgsCoordinateTransform(
+        layer.crs(),
+        iface.mapCanvas().mapSettings().destinationCrs(),
+        QgsProject.instance(),
+    )
+
+
+def start_mesh_editing(iface, layer: QgsMeshLayer) -> None:
+    """Start frame editing on ``layer``, as the "Toggle Editing" button does.
+
+    Since QGIS 3.28, startFrameEditing(transform, fixErrors) returns
+    ``(ok, QgsMeshEditingError)`` in Python (the error is an output
+    argument in C++).
+    """
+    started, _error = layer.startFrameEditing(canvas_transform(iface, layer), False)
+    assert started
+    assert layer.isEditable()
+    assert not layer.isModified()
+
+
+def edit_mesh(layer: QgsMeshLayer) -> None:
+    """Change the Z value of the first vertex: an unsaved mesh edit."""
+    layer.meshEditor().changeZValues([0], [MESH_EDITED_Z])
+    assert layer.isModified()
+
+
+def first_vertex_z(path: Path) -> float:
+    """Read the Z value of vertex 1 in a 2DM file ("ND 1 x y z" line).
+
+    Reading the file itself, rather than a new layer, shows exactly what is
+    on disk after the plugin saved or discarded the edits.
+    """
+    for line in path.read_text(encoding="utf-8").splitlines():
+        fields = line.split()
+        if fields[:2] == ["ND", "1"]:
+            return float(fields[4])
+    raise AssertionError(f"no vertex 1 in {path}")
+
+
+def all_messages(iface) -> list[str]:
+    """Every message pushed to the message bar of the stub iface.
+
+    pytest-qgis' message bar files messages by level, and decides the level
+    from the type of the arguments, which differs between PyQt5 and PyQt6:
+    all levels are gathered so that the tests do not depend on it.
+    """
+    bar = iface.messageBar()
+    return [message for messages in bar.messages.values() for message in messages]
+
+
+def test_mesh_not_in_edit_mode_is_removed(
+    plugin, mesh_layer, dialogs, no_confirmation
+) -> None:
+    """A mesh layer that is not being edited is removed without question."""
+    project = QgsProject.instance()
+    project.addMapLayer(mesh_layer)
+    layer_id = mesh_layer.id()
+
+    click(plugin.indicators[layer_id])
+
+    assert dialogs.calls == []
+    assert project.mapLayer(layer_id) is None
+
+
+def test_mesh_unmodified_in_edit_mode_is_removed_silently(
+    plugin, mesh_layer, dialogs, no_confirmation, qgis_iface
+) -> None:
+    """In frame edit mode without change, edit mode is left without asking."""
+    project = QgsProject.instance()
+    project.addMapLayer(mesh_layer)
+    start_mesh_editing(qgis_iface, mesh_layer)
+    stopped = []
+    mesh_layer.editingStopped.connect(lambda: stopped.append(True))
+    layer_id = mesh_layer.id()
+
+    click(plugin.indicators[layer_id])
+
+    assert dialogs.calls == []
+    assert stopped == [True]
+    assert project.mapLayer(layer_id) is None
+
+
+def test_mesh_with_unsaved_edits_kept_on_cancel(
+    plugin, mesh_layer, dialogs, qgis_iface, tmp_path
+) -> None:
+    """Cancel keeps the mesh layer, in edit mode, with its edits unsaved."""
+    project = QgsProject.instance()
+    project.addMapLayer(mesh_layer)
+    start_mesh_editing(qgis_iface, mesh_layer)
+    edit_mesh(mesh_layer)
+    layer_id = mesh_layer.id()
+    dialogs.question_answer = Button.Cancel
+
+    click(plugin.indicators[layer_id])
+
+    # Only the Save / Discard / Cancel question, naming the layer.
+    assert dialogs.titles() == ["Stop Editing"]
+    assert mesh_layer.name() in dialogs.calls[0][2]
+    assert project.mapLayer(layer_id) is mesh_layer
+    assert mesh_layer.isEditable()
+    assert mesh_layer.isModified()
+    assert first_vertex_z(tmp_path / "tiny_mesh.2dm") == MESH_FIRST_Z
+
+
+def test_mesh_save_writes_the_file_then_removes(
+    plugin, mesh_layer, dialogs, no_confirmation, qgis_iface, tmp_path
+) -> None:
+    """Save commits the mesh frame to the 2DM file, then removes the layer."""
+    project = QgsProject.instance()
+    project.addMapLayer(mesh_layer)
+    start_mesh_editing(qgis_iface, mesh_layer)
+    edit_mesh(mesh_layer)
+    layer_id = mesh_layer.id()
+    dialogs.question_answer = Button.Save
+
+    click(plugin.indicators[layer_id])
+
+    assert dialogs.titles() == ["Stop Editing"]
+    assert project.mapLayer(layer_id) is None
+    assert first_vertex_z(tmp_path / "tiny_mesh.2dm") == MESH_EDITED_Z
+
+
+def test_mesh_discard_leaves_the_file_then_removes(
+    plugin, mesh_layer, dialogs, no_confirmation, qgis_iface, tmp_path
+) -> None:
+    """Discard rolls the mesh edits back, file untouched, then removes."""
+    project = QgsProject.instance()
+    project.addMapLayer(mesh_layer)
+    start_mesh_editing(qgis_iface, mesh_layer)
+    edit_mesh(mesh_layer)
+    stopped = []
+    mesh_layer.editingStopped.connect(lambda: stopped.append(True))
+    layer_id = mesh_layer.id()
+    dialogs.question_answer = Button.Discard
+
+    click(plugin.indicators[layer_id])
+
+    assert dialogs.titles() == ["Stop Editing"]
+    assert stopped == [True]
+    assert project.mapLayer(layer_id) is None
+    assert first_vertex_z(tmp_path / "tiny_mesh.2dm") == MESH_FIRST_Z
+
+
+def test_mesh_failed_save_keeps_layer_and_edits(
+    plugin, mesh_layer, dialogs, qgis_iface, monkeypatch, tmp_path
+) -> None:
+    """When saving fails, the layer stays with its edits and a warning shows.
+
+    A real write error cannot be provoked reliably (the tests may run as
+    root, which ignores file permissions): commitFrameEditing() is replaced
+    on this layer by one that fails without doing anything, as a failed
+    commit leaves the edits in QGIS.
+    """
+    project = QgsProject.instance()
+    project.addMapLayer(mesh_layer)
+    start_mesh_editing(qgis_iface, mesh_layer)
+    edit_mesh(mesh_layer)
+    layer_id = mesh_layer.id()
+    monkeypatch.setattr(mesh_layer, "commitFrameEditing", lambda *args: False)
+    qgis_iface.messageBar().clear_messages()
+    dialogs.question_answer = Button.Save
+
+    click(plugin.indicators[layer_id])
+
+    # No confirmation is asked: the removal stopped at the failed save.
+    assert dialogs.titles() == ["Stop Editing"]
+    assert project.mapLayer(layer_id) is mesh_layer
+    assert mesh_layer.isEditable()
+    assert mesh_layer.isModified()
+    assert first_vertex_z(tmp_path / "tiny_mesh.2dm") == MESH_FIRST_Z
+    assert any(mesh_layer.name() in message for message in all_messages(qgis_iface))
+
+
+def test_point_cloud_not_in_edit_mode_is_removed(
+    plugin, point_cloud_layer, dialogs, no_confirmation
+) -> None:
+    """A point cloud layer that is not being edited is removed without question.
+
+    This is the only point cloud case with QGIS 3.34 to 3.40, where point
+    clouds cannot be edited.
+    """
+    project = QgsProject.instance()
+    project.addMapLayer(point_cloud_layer)
+    layer_id = point_cloud_layer.id()
+    assert not point_cloud_layer.isEditable()
+
+    click(plugin.indicators[layer_id])
+
+    assert dialogs.calls == []
+    assert project.mapLayer(layer_id) is None
+
+
+@requires_point_cloud_editing
+def test_point_cloud_unmodified_in_edit_mode_is_removed_silently(
+    plugin, point_cloud_layer, dialogs, no_confirmation
+) -> None:
+    """In edit mode without change, edit mode is left without asking."""
+    project = QgsProject.instance()
+    project.addMapLayer(point_cloud_layer)
+    assert point_cloud_layer.startEditing()
+    assert not point_cloud_layer.isModified()
+    stopped = []
+    point_cloud_layer.editingStopped.connect(lambda: stopped.append(True))
+    layer_id = point_cloud_layer.id()
+
+    click(plugin.indicators[layer_id])
+
+    assert dialogs.calls == []
+    assert stopped == [True]
+    assert project.mapLayer(layer_id) is None
+
+
+@pytest.fixture
+def modified_point_cloud(point_cloud_layer, monkeypatch) -> QgsPointCloudLayer:
+    """The point cloud layer, added to the project, in edit mode, "modified".
+
+    PyQGIS cannot modify a point cloud: QgsPointCloudLayer.changeAttributeValue()
+    and the point cloud undo commands are not exposed to Python (SIP_SKIP /
+    SIP_NO_FILE in the 3.44 and 4.2 sources). The edit session is real
+    (startEditing()), and only isModified() is replaced on this layer, so
+    that the plugin sees unsaved changes. Saving or discarding then really
+    calls QgsPointCloudLayer.commitChanges() / rollBack(), whose calls are
+    recorded in ``layer.calls``.
+    """
+    QgsProject.instance().addMapLayer(point_cloud_layer)
+    assert point_cloud_layer.startEditing()
+    monkeypatch.setattr(point_cloud_layer, "isModified", lambda: True)
+
+    calls: list[str] = []
+    real_commit = point_cloud_layer.commitChanges
+    real_rollback = point_cloud_layer.rollBack
+
+    def commit_changes(stop_editing: bool = True) -> bool:
+        calls.append("commitChanges")
+        return real_commit(stop_editing)
+
+    def roll_back() -> bool:
+        calls.append("rollBack")
+        return real_rollback()
+
+    monkeypatch.setattr(point_cloud_layer, "commitChanges", commit_changes)
+    monkeypatch.setattr(point_cloud_layer, "rollBack", roll_back)
+    point_cloud_layer.calls = calls
+    return point_cloud_layer
+
+
+@requires_point_cloud_editing
+def test_point_cloud_with_unsaved_edits_kept_on_cancel(
+    plugin, modified_point_cloud, dialogs
+) -> None:
+    """Cancel keeps the point cloud layer in edit mode, edits untouched."""
+    layer = modified_point_cloud
+    dialogs.question_answer = Button.Cancel
+
+    click(plugin.indicators[layer.id()])
+
+    assert dialogs.titles() == ["Stop Editing"]
+    assert layer.name() in dialogs.calls[0][2]
+    assert layer.calls == []
+    assert QgsProject.instance().mapLayer(layer.id()) is layer
+    assert layer.isEditable()
+
+
+@requires_point_cloud_editing
+def test_point_cloud_save_commits_then_removes(
+    plugin, modified_point_cloud, dialogs, no_confirmation
+) -> None:
+    """Save commits the point cloud edits, then removes the layer."""
+    layer = modified_point_cloud
+    layer_id = layer.id()
+    stopped = []
+    layer.editingStopped.connect(lambda: stopped.append(True))
+    dialogs.question_answer = Button.Save
+
+    click(plugin.indicators[layer_id])
+
+    assert dialogs.titles() == ["Stop Editing"]
+    assert layer.calls == ["commitChanges"]
+    assert stopped == [True]
+    assert QgsProject.instance().mapLayer(layer_id) is None
+
+
+@requires_point_cloud_editing
+def test_point_cloud_discard_rolls_back_then_removes(
+    plugin, modified_point_cloud, dialogs, no_confirmation
+) -> None:
+    """Discard rolls the point cloud edits back, then removes the layer."""
+    layer = modified_point_cloud
+    layer_id = layer.id()
+    stopped = []
+    layer.editingStopped.connect(lambda: stopped.append(True))
+    dialogs.question_answer = Button.Discard
+
+    click(plugin.indicators[layer_id])
+
+    assert dialogs.titles() == ["Stop Editing"]
+    assert layer.calls == ["rollBack"]
+    assert stopped == [True]
+    assert QgsProject.instance().mapLayer(layer_id) is None
+
+
+@requires_point_cloud_editing
+def test_point_cloud_failed_save_keeps_layer(
+    plugin, modified_point_cloud, dialogs, qgis_iface, monkeypatch
+) -> None:
+    """When saving fails, the layer stays in edit mode and a warning shows."""
+    layer = modified_point_cloud
+    monkeypatch.setattr(layer, "commitChanges", lambda *args: False)
+    qgis_iface.messageBar().clear_messages()
+    dialogs.question_answer = Button.Save
+
+    click(plugin.indicators[layer.id()])
+
+    assert dialogs.titles() == ["Stop Editing"]
+    assert QgsProject.instance().mapLayer(layer.id()) is layer
+    assert layer.isEditable()
+    assert any(layer.name() in message for message in all_messages(qgis_iface))
 
 
 # ---------------------------------------------------------------------------

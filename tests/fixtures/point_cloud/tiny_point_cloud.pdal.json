@@ -1,0 +1,12 @@
+[
+  {
+    "type": "readers.text",
+    "filename": "tiny_point_cloud.csv",
+    "override_srs": "EPSG:2154"
+  },
+  {
+    "type": "writers.copc",
+    "filename": "tiny_point_cloud.copc.laz",
+    "a_srs": "EPSG:2154"
+  }
+]

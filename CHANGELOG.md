@@ -33,7 +33,6 @@ How to write this file (see also PUBLISHING.md):
 - Changed: the button removes the clicked entry only; a layer with another entry in the tree stays in the project.
 - Changed: QGIS 3.34 is now the minimum version; QGIS 4 (Qt6) is supported.
 
-
 ## 1.3 - 2026-04-23
 
 - Fix code according to flake8

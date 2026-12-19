@@ -3,7 +3,7 @@
 
 Two parts of the plugin need the language of QGIS:
 
-* ``plugin_main._install_translator()``, to load the plugin's own
+* ``remove_layer_shortcut_main._install_translator()``, to load the plugin's own
   translation (``resources/i18n/remove_layer_shortcut_<language>.qm``);
 * ``gui.dlg_settings.documentation_url()``, to open the French pages of the
   user documentation when QGIS runs in French.

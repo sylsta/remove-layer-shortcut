@@ -43,7 +43,7 @@ The repository follows the structure of the
 
 | Path | Content |
 | :--- | :------ |
-| `remove_layer_shortcut/` | The plugin, as installed in QGIS (`metadata.txt`, `plugin_main.py`, `core/`, `gui/`, `resources/`). |
+| `remove_layer_shortcut/` | The plugin, as installed in QGIS (`metadata.txt`, `remove_layer_shortcut_main.py`, `core/`, `gui/`, `resources/`). |
 | `tests/unit/` | Tests without QGIS (metadata, changelog). |
 | `tests/qgis/` | Tests in QGIS 3.34, 3.44 (Qt5) and 4.2 (Qt6), run by the CI in the official QGIS Docker images. |
 | `docs/` | User documentation (MkDocs, English and French), published on Read the Docs. |

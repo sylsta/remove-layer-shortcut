@@ -91,7 +91,7 @@ def remove_layer_tooltip() -> str:
     tooltip was never translated.
 
     This is a function, called by each new indicator, and not a constant
-    computed at import time: this module is imported by plugin_main before
+    computed at import time: this module is imported by remove_layer_shortcut_main before
     the plugin installs its translator, and a translation looked up at that
     moment would always give the English text.
 

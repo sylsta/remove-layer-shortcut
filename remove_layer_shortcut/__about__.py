@@ -6,7 +6,7 @@
 This module follows the ``__about__.py`` of the Oslandia QGIS plugin template
 (https://gitlab.com/Oslandia/qgis/template-qgis-plugin): ``metadata.txt`` is
 the single source of truth of the plugin's name, version, author, links...
-and every other module (plugin_main, tests, scripts) reads them from here
+and every other module (remove_layer_shortcut_main, tests, scripts) reads them from here
 instead of parsing the file again or hard-coding them.
 
 This module must stay importable WITHOUT PyQGIS: the unit tests import it in

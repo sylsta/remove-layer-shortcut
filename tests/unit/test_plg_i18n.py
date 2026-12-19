@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Unit tests of the translations of the plugin (no QGIS needed).
 
-The plugin shows two kinds of texts (see plugin_main._install_translator):
+The plugin shows two kinds of texts (see remove_layer_shortcut_main._install_translator):
 
 * its own strings, in the "RemoveLayerShortcut" translation context,
   translated by resources/i18n/remove_layer_shortcut_<lang>.ts, compiled by

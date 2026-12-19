@@ -5,13 +5,16 @@ description[fr]=Ajoute un bouton à côté de chaque couche et de chaque groupe 
 category=Plugins
 hasProcessingProvider=False
 about=  A very small plugin for removing a layer or a group of layers from map canvas by adding convenient buttons directly in the layers panel, with the safeguards of the QGIS "Remove Layer/Group" command. A click on the button of a selected entry removes the whole selection; the settings choose whether layers, groups or both get a button, and which layer types get none.
-        This plugin is directly inspired by the <a href='https://plugins.qgis.org/plugins/attributeshortcut/'>« Attribute Table Shortcut »</a> plugin created by Angus McBride and uses most of its code.
-        Distributed under the GNU General Public License, version 3 or (at your option) any later version.
+        This plugin is directly inspired by the « Attribute Table Shortcut » plugin created by Angus McBride and uses most of its code.
+
+        Un petit plugin qui permet de supprimer une couche ou un groupe de couches de la carte en un clic grâce à des boutons qui s'ajoutent dans le panneau "couches", avec les garde-fous de la commande "Supprimer la couche/groupe" de QGIS. Un clic sur le bouton d'une entrée sélectionnée supprime toute la sélection ; les paramètres permettent de choisir si les couches, les groupes ou les deux ont un bouton, et quels types de couches n'en ont pas.
+        Ce plugin s'inspire directement du plugin « Attribute Table Shortcut »créé par Angus McBride dont il reprend la majeure partie du code.
+
 about[fr]=  Un petit plugin qui permet de supprimer une couche ou un groupe de couches de la carte en un clic grâce à des boutons qui s'ajoutent dans le panneau "couches", avec les garde-fous de la commande "Supprimer la couche/groupe" de QGIS. Un clic sur le bouton d'une entrée sélectionnée supprime toute la sélection ; les paramètres permettent de choisir si les couches, les groupes ou les deux ont un bouton, et quels types de couches n'en ont pas.
-            Ce plugin s'inspire directement du plugin <a href='https://plugins.qgis.org/plugins/attributeshortcut/'>« Attribute Table Shortcut »</a> créé par Angus McBride dont il reprend la majeure partie du code.
+            Ce plugin s'inspire directement du plugin « Attribute Table Shortcut »créé par Angus McBride dont il reprend la majeure partie du code.
             Distribué selon les termes de la licence publique générale GNU (GPL), version 3 ou (à votre choix) toute version ultérieure.
 icon=resources/images/mActionRemoveLayer.svg
-tags=remove,shortcut,layers,groups,panel,button
+tags=remove,shortcut,layers,groups,panel,supprimer,raccourci,couches,groupes,panneau
 tags[fr]=supprimer,raccourci,couches,groupes,panneau,bouton
 
 author=Sylvain Théry - CNRS - UMR 5281 ART-Dev

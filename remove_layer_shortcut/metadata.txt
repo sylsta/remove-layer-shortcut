@@ -14,28 +14,17 @@ icon=resources/images/mActionRemoveLayer.svg
 tags=remove,shortcut,layers,groups,panel,button
 tags[fr]=supprimer,raccourci,couches,groupes,panneau,bouton
 
-# credits and contact
-# The links shown on plugins.qgis.org and in the QGIS plugin manager point to
-# the places users need: the user documentation (Read the Docs), the public
-# GitHub repository and its issue tracker. The development itself happens on
-# GitLab Huma-Num (see CONTRIBUTING.md), mirrored to GitHub by the CI.
 author=Sylvain Théry - CNRS - UMR 5281 ART-Dev
 email=sylvain.thery@cnrs.fr
 homepage=https://remove-layer-shortcut.readthedocs.io/
 repository=https://github.com/sylsta/remove-layer-shortcut
 tracker=https://github.com/sylsta/remove-layer-shortcut/issues
 
-# QGIS context
 deprecated=False
 experimental=False
 plugin_dependencies=
 qgisMinimumVersion=3.34
 qgisMaximumVersion=4.99
 
-# versioning
 version=1.4.0
-# The changelog is filled at packaging time by qgis-plugin-ci, from the 3
-# latest X.Y.Z sections of CHANGELOG.md (see PUBLISHING.md). It must stay a
-# single empty line here: qgis-plugin-ci only replaces the "changelog=" line
-# itself, and would leave continuation lines of an older text behind.
 changelog=

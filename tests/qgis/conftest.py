@@ -82,7 +82,9 @@ def plugin_class(qgis_app):
     which needs the QgsApplication created by pytest-qgis: importing it at the
     top of a test module would run before the application exists.
     """
-    from remove_layer_shortcut.remove_layer_shortcut_main import RemoveLayerShortcutPlugin
+    from remove_layer_shortcut.remove_layer_shortcut_main import (
+        RemoveLayerShortcutPlugin,
+    )
 
     return RemoveLayerShortcutPlugin
 

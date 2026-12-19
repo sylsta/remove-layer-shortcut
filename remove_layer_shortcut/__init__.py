@@ -36,6 +36,8 @@ def classFactory(iface: "QgisInterface"):  # noqa: N802 - name imposed by QGIS
     :return: the plugin instance.
     :rtype: RemoveLayerShortcutPlugin
     """
-    from remove_layer_shortcut.remove_layer_shortcut_main import RemoveLayerShortcutPlugin
+    from remove_layer_shortcut.remove_layer_shortcut_main import (
+        RemoveLayerShortcutPlugin,
+    )
 
     return RemoveLayerShortcutPlugin(iface)

@@ -1,13 +1,16 @@
 # Remove Layer Shortcut - QGIS Plugin
 
-[![GitLab pipeline](https://gitlab.huma-num.fr/sthery/remove-layer-shortcut/badges/main/pipeline.svg)](https://gitlab.huma-num.fr/sthery/remove-layer-shortcut/-/pipelines?ref=main)
-[![Documentation](https://readthedocs.org/projects/remove-layer-shortcut/badge/?version=latest)](https://remove-layer-shortcut.readthedocs.io/)
-[![plugins.qgis.org](https://img.shields.io/badge/plugins.qgis.org-1.4.0-589632?logo=qgis&logoColor=white)](https://plugins.qgis.org/plugins/remove_layer_shortcut/)
-[![QGIS 3.34 → 4.99](https://img.shields.io/badge/QGIS-3.34_%E2%86%92_4.99_(Qt5_%7C_Qt6)-589632?logo=qgis&logoColor=white)](https://qgis.org)
-[![License: GPL v3+](https://img.shields.io/badge/license-GPL_v3%2B-blue)](LICENSE)
-[![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
-[![flake8](https://img.shields.io/badge/linter-flake8-green)](https://flake8.pycqa.org/)
-[![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&logoColor=white)](https://github.com/pre-commit/pre-commit)
+[![QGIS.org version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fplugins.qgis.org%2Fplugins%2Fremove_layer_shortcut%2Fjson&query=%24.latest_version&label=QGIS.org&color=4c1&logo=qgis&logoColor=white)](https://plugins.qgis.org/plugins/remove_layer_shortcut/)
+[![Downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fplugins.qgis.org%2Fplugins%2Fremove_layer_shortcut%2Fjson&query=%24.downloads&label=Downloads&color=4c1)](https://plugins.qgis.org/plugins/remove_layer_shortcut/#plugin-versions)
+[![QGIS minimum version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fplugins.qgis.org%2Fplugins%2Fremove_layer_shortcut%2Fjson&query=%24.versions%5B0%5D.qgis_min&label=QGIS&prefix=%E2%89%A5%20&color=589632)](https://plugins.qgis.org/plugins/remove_layer_shortcut/#plugin-versions)
+[![QGIS 3 and 4](https://img.shields.io/badge/QGIS-3%20%7C%204-589632?logo=qgis&logoColor=white)](https://qgis.org/)
+[![Status: experimental](https://img.shields.io/badge/status-experimental-orange)](https://plugins.qgis.org/plugins/remove_layer_shortcut/)
+![Platforms](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
+[![CI](https://img.shields.io/gitlab/pipeline-status/sthery%2Ftelepilote_fr?gitlab_url=https%3A%2F%2Fgitlab.huma-num.fr&branch=main&logo=gitlab&label=CI)](https://gitlab.huma-num.fr/sthery/telepilote_fr/-/pipelines?ref=main)
+[![Online services](https://img.shields.io/github/actions/workflow/status/sylsta/telepilote_fr/services.yml?branch=main&label=online%20services&logo=github)](https://github.com/sylsta/telepilote_fr/actions/workflows/services.yml)
+[![Documentation](https://img.shields.io/readthedocs/telepilote-fr?label=docs&logo=readthedocs&logoColor=white)](https://telepilote-fr.readthedocs.io/)
+[![Last commit](https://img.shields.io/github/last-commit/sylsta/telepilote_fr/main)](https://github.com/sylsta/telepilote_fr/commits/main)
 
 A very small QGIS plugin that adds a **Remove Layer** button next to each layer
 and each group of the **Layers** panel, to remove a layer, or a whole group

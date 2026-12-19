@@ -1,7 +1,13 @@
 [general]
 name=Remove Layer Shortcut
-description=Provides a button next to each layer and each group in the layers list to remove it from map canvas
+description=Partially translated into English, français, português, español, italiano, русский, العربية, 中文. Provides a button next to each layer and each group in the layers list to remove it from map canvas
 description[fr]=Ajoute un bouton à côté de chaque couche et de chaque groupe dans la liste des couches pour permettre sa suppression rapide.
+description[pt]=Adiciona um botão junto a cada camada e a cada grupo na lista de camadas para os remover rapidamente.
+description[es]=Añade un botón junto a cada capa y cada grupo en la lista de capas para eliminarlos rápidamente.
+description[it]=Aggiunge un pulsante accanto a ogni layer e a ogni gruppo nell'elenco dei layer per rimuoverli rapidamente.
+description[zh]=在图层列表中的每个图层和每个组旁边添加一个按钮，以便快速移除。
+description[ar]=يضيف زرًا بجانب كل طبقة وكل مجموعة في قائمة الطبقات لإزالتها بسرعة.
+description[ru]=Добавляет кнопку рядом с каждым слоем и каждой группой в списке слоёв для их быстрого удаления.
 category=Plugins
 hasProcessingProvider=False
 about=  A very small plugin for removing a layer or a group of layers from map canvas by adding convenient buttons directly in the layers panel, with the safeguards of the QGIS "Remove Layer/Group" command. See settings for fine tuning.
@@ -13,9 +19,27 @@ about=  A very small plugin for removing a layer or a group of layers from map c
 about[fr]=  Un petit plugin qui permet de supprimer une couche ou un groupe de couches de la carte en un clic grâce à des boutons qui s'ajoutent dans le panneau "couches", avec les garde-fous de la commande "Supprimer la couche/groupe" de QGIS. Voir les paramètres pour les réglages.
             Ce plugin s'inspire directement du plugin « Attribute Table Shortcut » créé par Angus McBride dont il reprend la majeure partie du code.
 
+about[pt]=  Um pequeno plugin que permite remover uma camada ou um grupo de camadas do mapa com um clique, graças a botões adicionados no painel de camadas, com as salvaguardas do comando "Remover camada/grupo" do QGIS. Um clique no botão de uma entrada selecionada remove toda a seleção; as configurações permitem escolher se as camadas, os grupos ou ambos têm um botão, e que tipos de camada não o têm.
+            Este plugin inspira-se diretamente no plugin « Attribute Table Shortcut » criado por Angus McBride, do qual retoma a maior parte do código.
+about[es]=  Un pequeño complemento que permite eliminar una capa o un grupo de capas del mapa con un clic, gracias a botones añadidos en el panel de capas, con las salvaguardas del comando "Eliminar capa/grupo" de QGIS. Un clic en el botón de una entrada seleccionada elimina toda la selección; la configuración permite elegir si las capas, los grupos o ambos tienen un botón, y qué tipos de capa no lo tienen.
+            Este complemento se inspira directamente en el complemento « Attribute Table Shortcut » creado por Angus McBride, del que retoma la mayor parte del código.
+about[it]=  Un piccolo plugin che permette di rimuovere un layer o un gruppo di layer dalla mappa con un clic, grazie a pulsanti aggiunti nel pannello dei layer, con le salvaguardie del comando "Rimuovi layer/gruppo" di QGIS. Un clic sul pulsante di una voce selezionata rimuove l'intera selezione; le impostazioni permettono di scegliere se i layer, i gruppi o entrambi hanno un pulsante, e quali tipi di layer non ne hanno.
+            Questo plugin si ispira direttamente al plugin « Attribute Table Shortcut » creato da Angus McBride, di cui riprende la maggior parte del codice.
+about[zh]=  一个小插件，通过在图层面板中添加按钮，一键从地图中移除图层或图层组，并遵循 QGIS“移除图层/组”命令的安全检查。单击已选条目的按钮将移除整个选择；在设置中可以选择在图层、组或两者上显示按钮，以及哪些图层类型不显示按钮。
+            本插件直接受到 Angus McBride 创建的 « Attribute Table Shortcut » 插件的启发，并沿用了其大部分代码。
+about[ar]=  إضافة صغيرة تتيح إزالة طبقة أو مجموعة طبقات من الخريطة بنقرة واحدة، بفضل أزرار تُضاف في لوحة الطبقات، مع ضمانات أمر "إزالة الطبقة/المجموعة" في QGIS. النقر على زر عنصر محدد يزيل التحديد بالكامل؛ وتتيح الإعدادات اختيار ما إذا كان للطبقات أو المجموعات أو لكليهما زر، وأي أنواع الطبقات ليس لها زر.
+            هذه الإضافة مستوحاة مباشرة من إضافة « Attribute Table Shortcut » التي أنشأها Angus McBride، وتستخدم معظم شيفرتها.
+about[ru]=  Небольшой модуль, который позволяет удалить слой или группу слоёв с карты одним щелчком благодаря кнопкам на панели слоёв, с проверками команды QGIS «Удалить слой/группу». Щелчок по кнопке выделенного элемента удаляет всё выделение; в настройках можно выбрать, получают ли кнопку слои, группы или и то и другое, и какие типы слоёв её не получают.
+            Этот модуль напрямую вдохновлён модулем « Attribute Table Shortcut », созданным Angus McBride, и использует большую часть его кода.
 icon=resources/images/mActionRemoveLayer.svg
 tags=remove,shortcut,layers,groups,panel,supprimer,raccourci,couches,groupes,panneau
 tags[fr]=supprimer,raccourci,couches,groupes,panneau,bouton
+tags[pt]=remover,atalho,camadas,grupos,painel,botão
+tags[es]=eliminar,atajo,capas,grupos,panel,botón
+tags[it]=rimuovi,scorciatoia,layer,gruppi,pannello,pulsante
+tags[zh]=移除,快捷,图层,组,面板,按钮
+tags[ar]=إزالة,اختصار,طبقات,مجموعات,لوحة,زر
+tags[ru]=удалить,ярлык,слои,группы,панель,кнопка
 
 author=Sylvain Théry - CNRS - UMR 5281 ART-Dev
 email=sylvain.thery@cnrs.fr

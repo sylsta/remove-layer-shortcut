@@ -45,3 +45,5 @@ qgis_plugin_templater_debug.json
 # Unlike the template, the compiled translations (*.qm) are NOT ignored: they
 # are committed next to their .ts sources (translations are managed by hand),
 # so that the zip and a plain copy of the repository both carry them.
+/PUBLICATION_1.4.0.md
+/INSTRUCTION.md

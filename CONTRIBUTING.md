@@ -204,7 +204,7 @@ To update a translation:
     ```sh
     cd remove_layer_shortcut
     pylupdate6 --no-obsolete --ts resources/i18n/remove_layer_shortcut_fr.ts \
-        core gui plugin_main.py
+        core gui remove_layer_shortcut_main.py
     ```
 
 1. Translate the new strings with Qt Linguist (`linguist`), or by hand in the

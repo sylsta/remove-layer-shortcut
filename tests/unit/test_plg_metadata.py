@@ -66,7 +66,7 @@ def test_plugin_files_exist() -> None:
     """The files QGIS needs to load and display the plugin are present."""
     assert (PLUGIN_DIR / "__init__.py").is_file()
     assert (PLUGIN_DIR / "__about__.py").is_file()
-    assert (PLUGIN_DIR / "plugin_main.py").is_file()
+    assert (PLUGIN_DIR / "remove_layer_shortcut_main.py").is_file()
     assert METADATA_FILE.is_file()
     # The license is at the root of the repository, as in the Oslandia
     # template: qgis-plugin-ci copies it into the zip (plugins.qgis.org

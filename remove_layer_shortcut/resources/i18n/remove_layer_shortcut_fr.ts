@@ -49,7 +49,7 @@
         <translation>Les couches des types cochés n'ont pas de bouton. Elles sont tout de même supprimées avec leur groupe ou avec la sélection.</translation>
     </message>
     <message>
-        <location filename="../../plugin_main.py" line="421"/>
+        <location filename="../../remove_layer_shortcut_main.py" line="421"/>
         <source>Help</source>
         <translation>Aide</translation>
     </message>
@@ -99,7 +99,7 @@
         <translation>Couches d'extension</translation>
     </message>
     <message>
-        <location filename="../../plugin_main.py" line="411"/>
+        <location filename="../../remove_layer_shortcut_main.py" line="411"/>
         <source>Settings</source>
         <translation>Paramètres</translation>
     </message>

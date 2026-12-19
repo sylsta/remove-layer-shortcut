@@ -75,6 +75,15 @@ When the project groups the edits of several layers
 - **Buffered Transaction Groups**: all the edited layers of the project are
   saved or discarded together, and the question lists all of them.
 
+!!! note "Difference with QGIS"
+    In **Automatic Transaction Groups** mode, the QGIS *Remove Layer* command
+    only looks at the transaction group of the layer: a modified layer that
+    belongs to no group (memory layer, shapefile, CSV…) is removed without any
+    question, and its edits are lost. The plugin asks the usual
+    *Save / Discard / Cancel* question for such a layer instead, so that no
+    edit is ever lost without asking. In every other transaction mode, the
+    plugin and QGIS behave the same.
+
 ### Mesh and point cloud layers
 
 The same question is asked for a mesh layer in edit mode (mesh frame editing)

@@ -27,6 +27,16 @@ Options > Général > Fichiers projet > Demander une confirmation lorsqu'une
 couche va être ôtée**. Voir
 [Éviter la confirmation](usage.md#eviter-la-confirmation).
 
+## Pourquoi le plugin pose-t-il une question sur mes modifications alors que QGIS n'en pose pas ?
+
+Seulement dans un projet réglé sur **Groupes de transactions automatiques**
+(**Projet > Propriétés… > Sources de données > Mode de transaction**). Dans ce
+mode, la commande *Supprimer la couche* de QGIS supprime sans demander une
+couche modifiée qui n'appartient à aucun groupe de transactions (couche
+mémoire, shapefile, CSV…), et ses modifications sont perdues. Le plugin pose
+volontairement la question *Enregistrer / Ignorer / Annuler* à la place (voir
+[Groupes de transactions](safeguards.md#groupes-de-transactions)).
+
 ## Peut-on récupérer une couche supprimée ?
 
 Pas avec un *annuler* : QGIS ne peut pas annuler la suppression d'une

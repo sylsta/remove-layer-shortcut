@@ -24,6 +24,15 @@ Hold ++shift++ while clicking, or untick **Settings > Options > General >
 Project Files > Prompt for confirmation when a layer is to be removed**. See
 [Skip the confirmation](usage.md#skip-the-confirmation).
 
+## Why does the plugin ask about my edits when QGIS does not?
+
+Only in a project set to **Automatic Transaction Groups**
+(**Project > Properties… > Data Sources > Transaction mode**). In this mode,
+the QGIS *Remove Layer* command removes a modified layer that belongs to no
+transaction group (memory layer, shapefile, CSV…) without asking, and its
+edits are lost. The plugin deliberately asks *Save / Discard / Cancel*
+instead (see [Transaction groups](safeguards.md#transaction-groups)).
+
 ## Can I get a removed layer back?
 
 Not with an *undo*: QGIS cannot undo the removal of a layer. Add the layer

@@ -85,6 +85,16 @@ Lorsque le projet regroupe les modifications de plusieurs couches
   édition du projet sont enregistrées ou annulées ensemble, et la question
   les liste toutes.
 
+!!! note "Différence avec QGIS"
+    En mode **Groupes de transactions automatiques**, la commande *Supprimer la
+    couche* de QGIS ne regarde que le groupe de transactions de la couche : une
+    couche modifiée qui n'appartient à aucun groupe (couche mémoire, shapefile,
+    CSV…) est supprimée sans aucune question, et ses modifications sont
+    perdues. Le plugin pose au contraire la question habituelle
+    *Enregistrer / Ignorer / Annuler* pour une telle couche, afin qu'aucune
+    modification ne soit jamais perdue sans demander. Dans tous les autres
+    modes de transaction, le plugin et QGIS se comportent de la même façon.
+
 ### Couches maillage et nuages de points
 
 La même question est posée pour une couche maillage en mode édition (édition

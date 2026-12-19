@@ -21,7 +21,7 @@ How to write this file (see also PUBLISHING.md):
   history but never copied into metadata.txt.
 -->
 
-## Unreleased
+## 1.4.0 - 2026-12-19
 
 - Fixed: removing a vector layer in edit mode raised a TypeError when the project uses the "Automatically create transaction groups where possible" transaction mode (QgsTransaction.connectionString(source) is not available in PyQGIS); the transaction group is now found from the layer's transaction. A modified layer that belongs to no transaction group (memory layer, shapefile...) is asked about instead of losing its edits: a deliberate difference with the native QGIS command, which removes such a layer without asking in this mode; documented in the safeguards page and the FAQ (EN/FR).
 - Added: type checking of core/ and toolbelt/ with mypy and the qgis-stubs PyQGIS stubs (pre-commit hook in the manual stage, GitLab job lint:mypy, allowed to fail at first); see CONTRIBUTING.md.

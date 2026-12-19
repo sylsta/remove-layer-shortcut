@@ -36,7 +36,7 @@ PRO_FILE = I18N_DIR / "plugin_translation.pro"
 PLUGIN_CONTEXT = "RemoveLayerShortcut"
 # Languages the plugin is translated in (same list as LANGUAGES in
 # scripts/generate_translation_profile.py).
-LANGUAGES = ["fr"]
+LANGUAGES = ["fr", "pt", "es", "it", "zh", "ar", "ru"]
 
 
 def form_strings() -> set[str]:

@@ -82,7 +82,9 @@ l'arbre.
 
 ## Pourquoi certains textes sont-ils en anglais quand QGIS est dans une autre langue ?
 
-Les textes propres au plugin n'existent qu'en anglais et en français. Les
+Les textes propres au plugin existent en anglais, français, portugais,
+espagnol, italien, chinois (simplifié), arabe et russe ; dans toute autre
+langue, ils s'affichent en anglais. Les
 fenêtres qu'il reprend de QGIS (confirmation, modifications non
 enregistrées, couches requises, tâches en cours) sont traduites dans toutes
 les langues de QGIS. Les traductions du plugin dans d'autres langues sont les

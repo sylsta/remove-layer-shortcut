@@ -42,7 +42,7 @@ output_file = i18n_path.joinpath("plugin_translation.pro")
 
 # Target languages of the plugin (ISO 639-1 codes). The source strings are in
 # English, so English needs no translation file.
-LANGUAGES: list[str] = ["fr"]
+LANGUAGES: list[str] = ["fr", "pt", "es", "it", "zh", "ar", "ru"]
 
 # make sure the output directory exists
 i18n_path.mkdir(parents=True, exist_ok=True)

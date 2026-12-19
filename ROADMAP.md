@@ -14,7 +14,8 @@ What is planned for Remove Layer Shortcut, in order. Done items move to
   [Oslandia QGIS plugin template](https://gitlab.com/Oslandia/qgis/template-qgis-plugin):
   package layout, tooling, packaging with qgis-plugin-ci, publication on
   plugins.qgis.org from the GitHub mirror.
-- Internationalisation: French translation of the plugin's own strings
+- Internationalisation: French, Portuguese, Spanish, Italian, Chinese
+  (simplified), Arabic and Russian translations of the plugin's own strings
   (`.ts` and `.qm`), checked by unit and QGIS tests; the texts borrowed from
   QGIS are checked against the QGIS 3.34, 3.44, 4.2 and master translations
   (`scripts/check_qgis_translations.py`).

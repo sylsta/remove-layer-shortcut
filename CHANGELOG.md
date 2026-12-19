@@ -26,7 +26,7 @@ How to write this file (see also PUBLISHING.md):
 - Added: a "Remove group" button on every group, which removes the group with all its layers.
 - Added: a click on the button of a selected entry removes the whole selection, like the native command (can be turned off).
 - Added: a settings page (Settings > Options > Remove Layer Shortcut) to choose which rows get a button.
-- Added: French translation of the plugin. English/French user documentation on Read the Docs, reached from Plugins > Remove Layer Shortcut > Help.
+- Added: translation of the plugin into French, Portuguese, Spanish, Italian, Chinese (simplified), Arabic and Russian. English/French user documentation on Read the Docs, reached from Plugins > Remove Layer Shortcut > Help.
 - Fixed: the button applies the safeguards of the native "Remove Layer" command: required layers, unsaved edits, running tasks and the confirmation dialog.
 - Fixed: removing a layer in edit mode failed in the "automatic transaction groups" mode. Unsaved edits are now always asked about (a deliberate difference with QGIS, see the FAQ).
 - Fixed: the tooltip of the button was never translated.

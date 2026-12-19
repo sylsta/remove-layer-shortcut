@@ -214,7 +214,7 @@ To update a translation:
    Debian/Ubuntu; a `.qm` file built by Qt 5 is read by Qt 6 too):
 
     ```sh
-    lrelease remove_layer_shortcut/resources/i18n/remove_layer_shortcut_fr.ts
+    lrelease remove_layer_shortcut/resources/i18n/remove_layer_shortcut_*.ts
     ```
 
 1. Commit the `.ts` and the `.qm` files together. The unit tests

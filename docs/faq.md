@@ -74,7 +74,9 @@ tree.
 
 ## Why are some texts in English when QGIS is in another language?
 
-The plugin's own texts exist in English and in French only. The dialogs it
+The plugin's own texts exist in English, French, Portuguese, Spanish,
+Italian, Chinese (simplified), Arabic and Russian; in any other language they
+are shown in English. The dialogs it
 borrows from QGIS (confirmation, unsaved edits, required layers, running
 tasks) are translated in every language of QGIS. Translations of the plugin
 in other languages are welcome: see [Contributing](contributing.md).

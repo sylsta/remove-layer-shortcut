@@ -11,4 +11,10 @@ SOURCES =	../../core/layer_removal.py \
 	../../toolbelt/i18n.py \
 	../../toolbelt/preferences.py
 
-TRANSLATIONS =	remove_layer_shortcut_fr.ts
+TRANSLATIONS =	remove_layer_shortcut_fr.ts \
+	remove_layer_shortcut_pt.ts \
+	remove_layer_shortcut_es.ts \
+	remove_layer_shortcut_it.ts \
+	remove_layer_shortcut_zh.ts \
+	remove_layer_shortcut_ar.ts \
+	remove_layer_shortcut_ru.ts

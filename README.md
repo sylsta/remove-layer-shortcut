@@ -7,10 +7,9 @@
 [![Status: experimental](https://img.shields.io/badge/status-experimental-orange)](https://plugins.qgis.org/plugins/remove_layer_shortcut/)
 ![Platforms](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
-[![CI](https://img.shields.io/gitlab/pipeline-status/sthery%2Ftelepilote_fr?gitlab_url=https%3A%2F%2Fgitlab.huma-num.fr&branch=main&logo=gitlab&label=CI)](https://gitlab.huma-num.fr/sthery/telepilote_fr/-/pipelines?ref=main)
-[![Online services](https://img.shields.io/github/actions/workflow/status/sylsta/telepilote_fr/services.yml?branch=main&label=online%20services&logo=github)](https://github.com/sylsta/telepilote_fr/actions/workflows/services.yml)
-[![Documentation](https://img.shields.io/readthedocs/telepilote-fr?label=docs&logo=readthedocs&logoColor=white)](https://telepilote-fr.readthedocs.io/)
-[![Last commit](https://img.shields.io/github/last-commit/sylsta/telepilote_fr/main)](https://github.com/sylsta/telepilote_fr/commits/main)
+[![CI](https://img.shields.io/gitlab/pipeline-status/sthery%2Fremove-layer-shortcut?gitlab_url=https%3A%2F%2Fgitlab.huma-num.fr&branch=main&logo=gitlab&label=CI)](https://gitlab.huma-num.fr/sthery/remove-layer-shortcut/-/pipelines?ref=main)
+[![Documentation](https://img.shields.io/readthedocs/remove-layer-shortcut?label=docs&logo=readthedocs&logoColor=white)](https://remove-layer-shortcut.readthedocs.io/)
+[![Last commit](https://img.shields.io/github/last-commit/sylsta/remove-layer-shortcut/main)](https://github.com/sylsta/remove-layer-shortcut/commits/main)
 
 A very small QGIS plugin that adds a **Remove Layer** button next to each layer
 and each group of the **Layers** panel, to remove a layer, or a whole group

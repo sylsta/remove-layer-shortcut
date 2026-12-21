@@ -15,6 +15,7 @@ from __future__ import annotations
 import re
 from configparser import ConfigParser
 from pathlib import Path
+from urllib.parse import unquote
 
 import pytest
 from packaging.version import Version
@@ -234,21 +235,48 @@ def test_changelog_sections_are_readable_by_qgis_plugin_ci() -> None:
 
 
 # ---------------------------------------------------------------------------
-# README.md: the version badge of plugins.qgis.org
+# README.md: the badges
 # ---------------------------------------------------------------------------
 
+# Hosts whose links and badges name a repository or a documentation project:
+# they must name this plugin, not the project the README was copied from.
+PROJECT_HOSTS = (
+    "gitlab.huma-num.fr",
+    "github.com/sylsta",
+    "readthedocs.io",
+    "img.shields.io/gitlab/",
+    "img.shields.io/github/",
+    "img.shields.io/readthedocs/",
+)
 
-def test_readme_version_badge_matches_metadata(metadata: ConfigParser) -> None:
-    """The plugins.qgis.org badge of README.md shows the version of metadata.txt.
 
-    The badge is static (shields.io has no plugins.qgis.org source): this test
-    makes sure it is updated with every version, since a X.Y.Z tag is only
-    packaged when it equals the version of metadata.txt (see PUBLISHING.md).
+def test_readme_version_badge_reads_plugins_qgis_org() -> None:
+    """The version badge of README.md is read from plugins.qgis.org.
+
+    The badge is dynamic (shields.io "dynamic/json" on the JSON of the plugin
+    page): it follows each published version by itself, so it is not compared
+    with metadata.txt any more. This test checks it queries this very plugin.
     """
+    readme = unquote((REPO_DIR / "README.md").read_text(encoding="utf-8"))
+    slug = PLUGIN_DIR.name
+    assert (
+        f"img.shields.io/badge/dynamic/json?url=https://plugins.qgis.org/plugins/{slug}/json"
+        in readme
+    ), f"no dynamic plugins.qgis.org badge for {slug} in README.md"
+    assert "query=$.latest_version" in readme, "the version badge is missing"
+
+
+def test_readme_links_name_this_project() -> None:
+    """The repository, CI and documentation links of README.md are this plugin's."""
     readme = (REPO_DIR / "README.md").read_text(encoding="utf-8")
-    match = re.search(r"img\.shields\.io/badge/plugins\.qgis\.org-([^-]+)-", readme)
-    assert match, "no plugins.qgis.org badge in README.md"
-    assert match.group(1) == metadata.get("general", "version")
+    urls = re.findall(r"https?://[^\s)\]>]+", readme)
+    wrong = [
+        url
+        for url in urls
+        if any(host in url for host in PROJECT_HOSTS)
+        and not re.search(r"remove[-_]layer[-_]shortcut", unquote(url))
+    ]
+    assert not wrong, f"links of another project in README.md: {wrong}"
 
 
 # ---------------------------------------------------------------------------
@@ -319,7 +347,8 @@ def test_no_gpl_v2_left() -> None:
 def test_license_badge_and_docs_say_gpl_v3_or_later() -> None:
     """The README badge, the README and the documentation agree."""
     readme = (REPO_DIR / "README.md").read_text(encoding="utf-8")
-    assert "license-GPL_v3%2B" in readme
+    # shields.io writes a "-" of the badge text as "--" (SPDX identifier).
+    assert "badge/license-GPL--3.0--or--later-" in readme
     assert "version 3 or (at\nyour option) any later version" in readme
     mkdocs = (REPO_DIR / "mkdocs.yml").read_text(encoding="utf-8")
     assert "GPL v3+" in mkdocs
